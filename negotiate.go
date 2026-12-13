@@ -229,8 +229,8 @@ func negotiateWithContext(a, b Policy, revision int, predecessorDigest string) (
 		windowFeasible = false
 		addConflict("completion_window", "empty_intersection",
 			fmt.Sprintf("no overlapping completion window between %q [%s..%s] and %q [%s..%s]",
-				a.PartyID, earliestA.Format(time.RFC3339), latestA.Format(time.RFC3339),
-				b.PartyID, earliestB.Format(time.RFC3339), latestB.Format(time.RFC3339)))
+				a.PartyID, earliestA.Format(time.RFC3339Nano), latestA.Format(time.RFC3339Nano),
+				b.PartyID, earliestB.Format(time.RFC3339Nano), latestB.Format(time.RFC3339Nano)))
 	}
 	if minDur > maxDur {
 		windowFeasible = false
@@ -246,8 +246,8 @@ func negotiateWithContext(a, b Policy, revision int, predecessorDigest string) (
 		} else {
 			clampedMax := minInt64(maxDur, spanSeconds)
 			agreedWindow = AgreedWindow{
-				Earliest:           earliest.UTC().Format(time.RFC3339),
-				Latest:             latest.UTC().Format(time.RFC3339),
+				Earliest:           earliest.UTC().Format(time.RFC3339Nano),
+				Latest:             latest.UTC().Format(time.RFC3339Nano),
 				MinDurationSeconds: minDur,
 				MaxDurationSeconds: clampedMax,
 			}
@@ -369,9 +369,17 @@ func ValidateTerms(t Terms) error {
 	if err != nil {
 		return fmt.Errorf("terms.completion_window.earliest: %w", err)
 	}
+	if t.CompletionWindow.Earliest != earliest.UTC().Format(time.RFC3339Nano) {
+		return fmt.Errorf("terms.completion_window.earliest %q must be canonical UTC RFC3339Nano (%q)",
+			t.CompletionWindow.Earliest, earliest.UTC().Format(time.RFC3339Nano))
+	}
 	latest, err := parseStrictRFC3339(t.CompletionWindow.Latest)
 	if err != nil {
 		return fmt.Errorf("terms.completion_window.latest: %w", err)
+	}
+	if t.CompletionWindow.Latest != latest.UTC().Format(time.RFC3339Nano) {
+		return fmt.Errorf("terms.completion_window.latest %q must be canonical UTC RFC3339Nano (%q)",
+			t.CompletionWindow.Latest, latest.UTC().Format(time.RFC3339Nano))
 	}
 	if !latest.After(earliest) {
 		return errors.New("terms.completion_window.latest must be after earliest")

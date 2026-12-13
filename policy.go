@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"reflect"
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Schema identifiers for Pactum JSON documents.
@@ -391,21 +393,43 @@ func validateCurrency(s string) error {
 
 func parseStrictRFC3339(s string) (time.Time, error) {
 	if strings.TrimSpace(s) != s || s == "" {
-		return time.Time{}, errors.New("timestamp must be a non-empty RFC3339 string without surrounding whitespace")
+		return time.Time{}, errors.New("timestamp must be a non-empty RFC3339/RFC3339Nano string without surrounding whitespace")
 	}
-	t, err := time.Parse(time.RFC3339, s)
+	t, err := time.Parse(time.RFC3339Nano, s)
 	if err != nil {
-		return time.Time{}, fmt.Errorf("invalid RFC3339 timestamp %q: %w", s, err)
+		return time.Time{}, fmt.Errorf("invalid RFC3339/RFC3339Nano timestamp %q: %w", s, err)
 	}
 	return t.UTC(), nil
 }
 
-// decodeStrictJSON rejects duplicate keys, unknown fields, and trailing tokens.
+// decodeStrictJSON rejects invalid UTF-8, exact or case-variant duplicate keys,
+// non-exact/unknown schema field names, and trailing tokens. Policy parsing uses
+// requireNonOmitEmpty=false so Policy.Validate can aggregate all missing or null
+// policy fields into a structured *ValidationError.
 func decodeStrictJSON(data []byte, dst any) error {
+	return decodeStrictJSONMode(data, dst, false)
+}
+
+// decodeStrictJSONRequired applies all decodeStrictJSON checks and additionally
+// requires every non-omitempty struct field to be explicitly present and non-null
+// recursively (preventing omitted or null fields from silently decoding as Go
+// zero values such as false or 0).
+func decodeStrictJSONRequired(data []byte, dst any) error {
+	return decodeStrictJSONMode(data, dst, true)
+}
+
+func decodeStrictJSONMode(data []byte, dst any, requireNonOmitEmpty bool) error {
+	if !utf8.Valid(data) {
+		return errors.New("input contains invalid UTF-8")
+	}
 	if len(bytes.TrimSpace(data)) == 0 {
 		return errors.New("empty JSON input")
 	}
-	if err := validateNoDuplicateKeys(data); err != nil {
+	targetType := reflect.TypeOf(dst)
+	if targetType != nil && targetType.Kind() == reflect.Pointer {
+		targetType = targetType.Elem()
+	}
+	if err := validateJSONStructure(data, targetType, requireNonOmitEmpty); err != nil {
 		return err
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
@@ -420,10 +444,43 @@ func decodeStrictJSON(data []byte, dst any) error {
 	return nil
 }
 
-func validateNoDuplicateKeys(data []byte) error {
+type structFieldSpec struct {
+	typ       reflect.Type
+	omitEmpty bool
+}
+
+func structJSONFields(t reflect.Type) map[string]structFieldSpec {
+	fields := make(map[string]structFieldSpec)
+	for i := 0; i < t.NumField(); i++ {
+		sf := t.Field(i)
+		if !sf.IsExported() {
+			continue
+		}
+		tag := sf.Tag.Get("json")
+		if tag == "-" {
+			continue
+		}
+		parts := strings.Split(tag, ",")
+		name := parts[0]
+		if name == "" {
+			name = sf.Name
+		}
+		omitEmpty := false
+		for _, opt := range parts[1:] {
+			if opt == "omitempty" {
+				omitEmpty = true
+				break
+			}
+		}
+		fields[name] = structFieldSpec{typ: sf.Type, omitEmpty: omitEmpty}
+	}
+	return fields
+}
+
+func validateJSONStructure(data []byte, expected reflect.Type, requireNonOmitEmpty bool) error {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
-	if err := validateJSONValue(dec, "$"); err != nil {
+	if err := validateJSONValueAgainstType(dec, expected, "$", requireNonOmitEmpty); err != nil {
 		return err
 	}
 	if _, err := dec.Token(); err != io.EOF {
@@ -435,18 +492,97 @@ func validateNoDuplicateKeys(data []byte) error {
 	return nil
 }
 
-func validateJSONValue(dec *json.Decoder, path string) error {
+func validateJSONValueAgainstType(dec *json.Decoder, expected reflect.Type, path string, requireNonOmitEmpty bool) error {
+	for expected != nil && expected.Kind() == reflect.Pointer {
+		expected = expected.Elem()
+	}
+
 	tok, err := dec.Token()
 	if err != nil {
 		return err
 	}
-	delim, ok := tok.(json.Delim)
-	if !ok {
+	if tok == nil {
+		if requireNonOmitEmpty {
+			return fmt.Errorf("null value is not allowed at %s", path)
+		}
 		return nil
 	}
+
+	delim, ok := tok.(json.Delim)
+	if !ok {
+		if path == "$" && expected != nil && expected.Kind() == reflect.Struct {
+			return fmt.Errorf("expected JSON object at %s", path)
+		}
+		return nil
+	}
+
 	switch delim {
 	case '{':
-		seen := make(map[string]struct{})
+		if expected != nil && expected.Kind() == reflect.Struct {
+			specs := structJSONFields(expected)
+			seenExact := make(map[string]struct{}, len(specs))
+			seenKeys := make([]string, 0, len(specs))
+			for dec.More() {
+				keyTok, err := dec.Token()
+				if err != nil {
+					return err
+				}
+				key, ok := keyTok.(string)
+				if !ok {
+					return fmt.Errorf("expected string key at %s", path)
+				}
+				keyPath := path + "." + key
+				for _, prev := range seenKeys {
+					if strings.EqualFold(prev, key) {
+						if prev == key {
+							return fmt.Errorf("duplicate JSON key %q", keyPath)
+						}
+						return fmt.Errorf("duplicate JSON key %q (case-variant conflict with %q)", keyPath, prev)
+					}
+				}
+				spec, known := specs[key]
+				if !known {
+					return fmt.Errorf("unknown field %q (exact schema field name required)", keyPath)
+				}
+				seenKeys = append(seenKeys, key)
+				seenExact[key] = struct{}{}
+				if err := validateJSONValueAgainstType(dec, spec.typ, keyPath, requireNonOmitEmpty); err != nil {
+					return err
+				}
+			}
+			endTok, err := dec.Token()
+			if err != nil {
+				return err
+			}
+			if endTok != json.Delim('}') {
+				return fmt.Errorf("expected closing '}' at %s", path)
+			}
+			if requireNonOmitEmpty {
+				missing := make([]string, 0)
+				for name, spec := range specs {
+					if spec.omitEmpty {
+						continue
+					}
+					if _, present := seenExact[name]; !present {
+						missing = append(missing, name)
+					}
+				}
+				if len(missing) > 0 {
+					sort.Strings(missing)
+					return fmt.Errorf("missing required JSON field %q", path+"."+missing[0])
+				}
+			}
+			return nil
+		}
+
+		// Map or untyped object: reject duplicate keys (exact for map keys, case-folded otherwise).
+		isMap := expected != nil && expected.Kind() == reflect.Map
+		var elemType reflect.Type
+		if isMap {
+			elemType = expected.Elem()
+		}
+		seenExact := make(map[string]struct{})
+		seenKeys := make([]string, 0)
 		for dec.More() {
 			keyTok, err := dec.Token()
 			if err != nil {
@@ -457,11 +593,23 @@ func validateJSONValue(dec *json.Decoder, path string) error {
 				return fmt.Errorf("expected string key at %s", path)
 			}
 			keyPath := path + "." + key
-			if _, exists := seen[key]; exists {
-				return fmt.Errorf("duplicate JSON key %q", keyPath)
+			if isMap {
+				if _, dup := seenExact[key]; dup {
+					return fmt.Errorf("duplicate JSON key %q", keyPath)
+				}
+				seenExact[key] = struct{}{}
+			} else {
+				for _, prev := range seenKeys {
+					if strings.EqualFold(prev, key) {
+						if prev == key {
+							return fmt.Errorf("duplicate JSON key %q", keyPath)
+						}
+						return fmt.Errorf("duplicate JSON key %q (case-variant conflict with %q)", keyPath, prev)
+					}
+				}
+				seenKeys = append(seenKeys, key)
 			}
-			seen[key] = struct{}{}
-			if err := validateJSONValue(dec, keyPath); err != nil {
+			if err := validateJSONValueAgainstType(dec, elemType, keyPath, requireNonOmitEmpty); err != nil {
 				return err
 			}
 		}
@@ -473,9 +621,13 @@ func validateJSONValue(dec *json.Decoder, path string) error {
 			return fmt.Errorf("expected closing '}' at %s", path)
 		}
 	case '[':
+		var elemType reflect.Type
+		if expected != nil && (expected.Kind() == reflect.Slice || expected.Kind() == reflect.Array) {
+			elemType = expected.Elem()
+		}
 		idx := 0
 		for dec.More() {
-			if err := validateJSONValue(dec, fmt.Sprintf("%s[%d]", path, idx)); err != nil {
+			if err := validateJSONValueAgainstType(dec, elemType, fmt.Sprintf("%s[%d]", path, idx), requireNonOmitEmpty); err != nil {
 				return err
 			}
 			idx++

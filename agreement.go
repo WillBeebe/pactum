@@ -238,7 +238,7 @@ func ApproveProposal(proposal Proposal, key Keypair, approvedAt string) (Approva
 		if err != nil {
 			return Approval{}, fmt.Errorf("%w: approved_at: %v", ErrInvalidApproval, err)
 		}
-		normalizedAt = ts.UTC().Format(time.RFC3339)
+		normalizedAt = ts.UTC().Format(time.RFC3339Nano)
 	}
 
 	app := Approval{
@@ -529,7 +529,7 @@ func verifyApprovalForAgreement(app Approval, agreement Agreement, trustedKeys m
 // ParseProposal strictly decodes and validates a Proposal JSON document.
 func ParseProposal(data []byte) (Proposal, error) {
 	var p Proposal
-	if err := decodeStrictJSON(data, &p); err != nil {
+	if err := decodeStrictJSONRequired(data, &p); err != nil {
 		return Proposal{}, fmt.Errorf("%w: %v", ErrInvalidProposal, err)
 	}
 	if err := ValidateProposal(p); err != nil {
@@ -550,7 +550,7 @@ func LoadProposalFile(path string) (Proposal, error) {
 // ParseApproval strictly decodes an Approval JSON document.
 func ParseApproval(data []byte) (Approval, error) {
 	var a Approval
-	if err := decodeStrictJSON(data, &a); err != nil {
+	if err := decodeStrictJSONRequired(data, &a); err != nil {
 		return Approval{}, fmt.Errorf("%w: %v", ErrInvalidApproval, err)
 	}
 	if a.Schema != ApprovalSchema {
@@ -572,7 +572,7 @@ func LoadApprovalFile(path string) (Approval, error) {
 // signatures; call VerifyAgreement with pinned keys to authenticate).
 func ParseAgreement(data []byte) (Agreement, error) {
 	var a Agreement
-	if err := decodeStrictJSON(data, &a); err != nil {
+	if err := decodeStrictJSONRequired(data, &a); err != nil {
 		return Agreement{}, fmt.Errorf("%w: %v", ErrInvalidAgreement, err)
 	}
 	if a.Schema != AgreementSchema {
@@ -597,7 +597,7 @@ func LoadKeypairFile(path string) (Keypair, error) {
 		return Keypair{}, fmt.Errorf("read keypair %s: %w", path, err)
 	}
 	var k Keypair
-	if err := decodeStrictJSON(data, &k); err != nil {
+	if err := decodeStrictJSONRequired(data, &k); err != nil {
 		return Keypair{}, fmt.Errorf("parse keypair %s: %w", path, err)
 	}
 	if _, _, err := decodeEd25519PrivateKey(k); err != nil {
@@ -613,7 +613,7 @@ func LoadPublicKeyFile(path string) (PublicKeyDoc, error) {
 		return PublicKeyDoc{}, fmt.Errorf("read public key %s: %w", path, err)
 	}
 	var d PublicKeyDoc
-	if err := decodeStrictJSON(data, &d); err != nil {
+	if err := decodeStrictJSONRequired(data, &d); err != nil {
 		return PublicKeyDoc{}, fmt.Errorf("parse public key %s: %w", path, err)
 	}
 	if d.Schema != PublicKeySchema {
@@ -635,7 +635,7 @@ func LoadKeyringFile(path string) (map[string]string, error) {
 		return nil, fmt.Errorf("read keyring %s: %w", path, err)
 	}
 	var kr Keyring
-	if err := decodeStrictJSON(data, &kr); err != nil {
+	if err := decodeStrictJSONRequired(data, &kr); err != nil {
 		return nil, fmt.Errorf("parse keyring %s: %w", path, err)
 	}
 	if kr.Schema != KeyringSchema {

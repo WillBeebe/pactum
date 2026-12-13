@@ -549,6 +549,128 @@ func TestMisleadingMissingValues(t *testing.T) {
 		}
 	})
 
+	t.Run("case_variant_duplicate_review_gate_rejected", func(t *testing.T) {
+		raw := []byte(`{
+			"schema": "pactum-policy/v1",
+			"party_id": "case-dup",
+			"tools": {"allowed": ["go-test"], "required": []},
+			"data_regions": ["us-west"],
+			"budget": {"currency": "USD", "min_cents": 1000, "max_cents": 5000},
+			"completion_window": {
+				"earliest": "2026-12-14T09:00:00Z",
+				"latest": "2026-12-15T09:00:00Z",
+				"min_duration_seconds": 3600,
+				"max_duration_seconds": 7200
+			},
+			"review": {
+				"min_reviewers": 1,
+				"max_reviewers": 2,
+				"require_independent_witness": true,
+				"REQUIRE_INDEPENDENT_WITNESS": false,
+				"require_human_approval": false,
+				"allowed_modes": ["witness_attestation"],
+				"required_modes": []
+			}
+		}`)
+		if _, err := ParsePolicy(raw); err == nil || !strings.Contains(err.Error(), "case-variant") {
+			t.Fatalf("expected duplicate/case-variant JSON key error, got %v", err)
+		}
+	})
+
+	t.Run("non_exact_case_single_key_rejected_recursively", func(t *testing.T) {
+		cases := []struct {
+			name string
+			raw  string
+		}{
+			{
+				name: "nested_review_key_wrong_case",
+				raw: `{
+					"schema": "pactum-policy/v1",
+					"party_id": "bad-case",
+					"tools": {"allowed": ["go-test"], "required": []},
+					"data_regions": ["us-west"],
+					"budget": {"currency": "USD", "min_cents": 1000, "max_cents": 5000},
+					"completion_window": {
+						"earliest": "2026-12-14T09:00:00Z",
+						"latest": "2026-12-15T09:00:00Z",
+						"min_duration_seconds": 3600,
+						"max_duration_seconds": 7200
+					},
+					"review": {
+						"min_reviewers": 1,
+						"max_reviewers": 2,
+						"Require_Independent_Witness": true,
+						"require_human_approval": false,
+						"allowed_modes": ["witness_attestation"],
+						"required_modes": []
+					}
+				}`,
+			},
+			{
+				name: "nested_budget_key_wrong_case",
+				raw: `{
+					"schema": "pactum-policy/v1",
+					"party_id": "bad-case",
+					"tools": {"allowed": ["go-test"], "required": []},
+					"data_regions": ["us-west"],
+					"budget": {"currency": "USD", "Min_Cents": 1000, "max_cents": 5000},
+					"completion_window": {
+						"earliest": "2026-12-14T09:00:00Z",
+						"latest": "2026-12-15T09:00:00Z",
+						"min_duration_seconds": 3600,
+						"max_duration_seconds": 7200
+					},
+					"review": {
+						"min_reviewers": 1,
+						"max_reviewers": 2,
+						"require_independent_witness": true,
+						"require_human_approval": false,
+						"allowed_modes": ["witness_attestation"],
+						"required_modes": []
+					}
+				}`,
+			},
+			{
+				name: "top_level_key_wrong_case",
+				raw: `{
+					"SCHEMA": "pactum-policy/v1",
+					"party_id": "bad-case",
+					"tools": {"allowed": ["go-test"], "required": []},
+					"data_regions": ["us-west"],
+					"budget": {"currency": "USD", "min_cents": 1000, "max_cents": 5000},
+					"completion_window": {
+						"earliest": "2026-12-14T09:00:00Z",
+						"latest": "2026-12-15T09:00:00Z",
+						"min_duration_seconds": 3600,
+						"max_duration_seconds": 7200
+					},
+					"review": {
+						"min_reviewers": 1,
+						"max_reviewers": 2,
+						"require_independent_witness": true,
+						"require_human_approval": false,
+						"allowed_modes": ["witness_attestation"],
+						"required_modes": []
+					}
+				}`,
+			},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				if _, err := ParsePolicy([]byte(tc.raw)); err == nil || !strings.Contains(err.Error(), "unknown field") {
+					t.Fatalf("expected unknown field error for non-exact casing, got %v", err)
+				}
+			})
+		}
+	})
+
+	t.Run("invalid_utf8_rejected", func(t *testing.T) {
+		raw := []byte{0xff, 0xfe, '{', '}'}
+		if _, err := ParsePolicy(raw); err == nil || !strings.Contains(err.Error(), "invalid UTF-8") {
+			t.Fatalf("expected invalid UTF-8 error, got %v", err)
+		}
+	})
+
 	t.Run("duplicate_json_key_rejected", func(t *testing.T) {
 		raw := []byte(`{
 			"schema": "pactum-policy/v1",
@@ -787,5 +909,184 @@ func TestRunDemoReport(t *testing.T) {
 	}
 	if !res.CommutativityVerified || !res.ChainVerified || !res.StaleAmendmentRejected || !res.MissingValueRejected {
 		t.Fatalf("expected all demo invariants true: %+v", res)
+	}
+}
+
+func TestSignedTermsMissingOrNullFieldRejected(t *testing.T) {
+	alice := basePolicy("alice")
+	bob := basePolicy("bob")
+	aliceKey := testKeypair(t, "alice", "presence-alice")
+	bobKey := testKeypair(t, "bob", "presence-bob")
+	trustedKeys := map[string]string{
+		"alice": aliceKey.PublicKey,
+		"bob":   bobKey.PublicKey,
+	}
+
+	res, err := Negotiate(alice, bob)
+	if err != nil || !res.Feasible {
+		t.Fatalf("Negotiate: %v", err)
+	}
+	appA, err := ApproveProposal(*res.Proposal, aliceKey, "2026-12-13T18:00:00Z")
+	if err != nil {
+		t.Fatalf("ApproveProposal alice: %v", err)
+	}
+	appB, err := ApproveProposal(*res.Proposal, bobKey, "2026-12-13T18:01:00Z")
+	if err != nil {
+		t.Fatalf("ApproveProposal bob: %v", err)
+	}
+	ag, err := BindApprovals(*res.Proposal, []Approval{appA, appB}, trustedKeys, nil)
+	if err != nil {
+		t.Fatalf("BindApprovals: %v", err)
+	}
+
+	rawAg, err := json.Marshal(ag)
+	if err != nil {
+		t.Fatalf("marshal agreement: %v", err)
+	}
+
+	mutateAgreement := func(t *testing.T, fn func(map[string]any)) []byte {
+		t.Helper()
+		var doc map[string]any
+		if err := json.Unmarshal(rawAg, &doc); err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+		fn(doc)
+		out, err := json.Marshal(doc)
+		if err != nil {
+			t.Fatalf("marshal: %v", err)
+		}
+		return out
+	}
+
+	t.Run("agreement_omitted_require_human_approval_false", func(t *testing.T) {
+		mutated := mutateAgreement(t, func(doc map[string]any) {
+			review := doc["terms"].(map[string]any)["review"].(map[string]any)
+			delete(review, "require_human_approval")
+		})
+		if _, err := ParseAgreement(mutated); !errors.Is(err, ErrInvalidAgreement) {
+			t.Fatalf("expected ErrInvalidAgreement when require_human_approval is omitted, got %v", err)
+		}
+	})
+
+	t.Run("agreement_null_require_human_approval", func(t *testing.T) {
+		mutated := mutateAgreement(t, func(doc map[string]any) {
+			review := doc["terms"].(map[string]any)["review"].(map[string]any)
+			review["require_human_approval"] = nil
+		})
+		if _, err := ParseAgreement(mutated); !errors.Is(err, ErrInvalidAgreement) {
+			t.Fatalf("expected ErrInvalidAgreement when require_human_approval is null, got %v", err)
+		}
+	})
+
+	t.Run("agreement_omitted_predecessor_digest", func(t *testing.T) {
+		mutated := mutateAgreement(t, func(doc map[string]any) {
+			delete(doc, "predecessor_digest")
+		})
+		if _, err := ParseAgreement(mutated); !errors.Is(err, ErrInvalidAgreement) {
+			t.Fatalf("expected ErrInvalidAgreement when predecessor_digest is omitted, got %v", err)
+		}
+	})
+
+	t.Run("proposal_omitted_require_human_approval", func(t *testing.T) {
+		rawProp, _ := json.Marshal(res.Proposal)
+		var doc map[string]any
+		_ = json.Unmarshal(rawProp, &doc)
+		delete(doc["terms"].(map[string]any)["review"].(map[string]any), "require_human_approval")
+		mutated, _ := json.Marshal(doc)
+		if _, err := ParseProposal(mutated); !errors.Is(err, ErrInvalidProposal) {
+			t.Fatalf("expected ErrInvalidProposal when require_human_approval is omitted, got %v", err)
+		}
+	})
+
+	t.Run("approval_null_approved_at_rejected", func(t *testing.T) {
+		rawApp, _ := json.Marshal(appA)
+		var doc map[string]any
+		_ = json.Unmarshal(rawApp, &doc)
+		doc["approved_at"] = nil
+		mutated, _ := json.Marshal(doc)
+		if _, err := ParseApproval(mutated); !errors.Is(err, ErrInvalidApproval) {
+			t.Fatalf("expected ErrInvalidApproval when approved_at is null, got %v", err)
+		}
+	})
+}
+
+func TestSubSecondTimestampPrecisionPreserved(t *testing.T) {
+	acme := basePolicy("acme-requester")
+	novaWhole := basePolicy("nova-executor")
+	novaWhole.CompletionWindow.Earliest = strPtr("2026-12-14T12:00:00Z")
+	novaWhole.CompletionWindow.Latest = strPtr("2026-12-16T12:00:00Z")
+
+	novaFrac := basePolicy("nova-executor")
+	novaFrac.CompletionWindow.Earliest = strPtr("2026-12-14T12:00:00.900Z")
+	novaFrac.CompletionWindow.Latest = strPtr("2026-12-16T12:00:00.250Z")
+
+	resWhole, err := Negotiate(acme, novaWhole)
+	if err != nil || !resWhole.Feasible {
+		t.Fatalf("Negotiate whole: %v", err)
+	}
+	resFrac, err := Negotiate(acme, novaFrac)
+	if err != nil || !resFrac.Feasible {
+		t.Fatalf("Negotiate frac: %v", err)
+	}
+	resFracRev, err := Negotiate(novaFrac, acme)
+	if err != nil || !resFracRev.Feasible {
+		t.Fatalf("Negotiate frac reverse: %v", err)
+	}
+
+	if resFrac.Proposal.Terms.CompletionWindow.Earliest != "2026-12-14T12:00:00.9Z" {
+		t.Fatalf("expected earliest 2026-12-14T12:00:00.9Z, got %q", resFrac.Proposal.Terms.CompletionWindow.Earliest)
+	}
+	if resFrac.Proposal.Terms.CompletionWindow.Latest != "2026-12-16T12:00:00.25Z" {
+		t.Fatalf("expected latest 2026-12-16T12:00:00.25Z, got %q", resFrac.Proposal.Terms.CompletionWindow.Latest)
+	}
+	if resFrac.Proposal.ProposalDigest == resWhole.Proposal.ProposalDigest {
+		t.Fatal("fractional timestamp must change proposal_digest and not round backward to whole seconds")
+	}
+	if resFrac.Proposal.ProposalDigest != resFracRev.Proposal.ProposalDigest {
+		t.Fatal("fractional timestamp negotiation must remain commutative")
+	}
+
+	// Verify ApproveProposal preserves sub-second precision and binds cleanly.
+	acmeKey := testKeypair(t, "acme-requester", "nano-acme")
+	novaKey := testKeypair(t, "nova-executor", "nano-nova")
+	keys := map[string]string{
+		acmeKey.PartyID: acmeKey.PublicKey,
+		novaKey.PartyID: novaKey.PublicKey,
+	}
+	appA, err := ApproveProposal(*resFrac.Proposal, acmeKey, "2026-12-14T12:00:00.900Z")
+	if err != nil {
+		t.Fatalf("ApproveProposal acme: %v", err)
+	}
+	if appA.ApprovedAt != "2026-12-14T12:00:00.9Z" {
+		t.Fatalf("expected approved_at 2026-12-14T12:00:00.9Z, got %q", appA.ApprovedAt)
+	}
+	appB, err := ApproveProposal(*resFrac.Proposal, novaKey, "2026-12-14T12:00:01.123456789Z")
+	if err != nil {
+		t.Fatalf("ApproveProposal nova: %v", err)
+	}
+	if appB.ApprovedAt != "2026-12-14T12:00:01.123456789Z" {
+		t.Fatalf("expected nanosecond approved_at preserved, got %q", appB.ApprovedAt)
+	}
+	ag, err := BindApprovals(*resFrac.Proposal, []Approval{appA, appB}, keys, nil)
+	if err != nil {
+		t.Fatalf("BindApprovals fractional: %v", err)
+	}
+	if err := VerifyAgreement(ag, keys, VerifyOptions{}); err != nil {
+		t.Fatalf("VerifyAgreement fractional: %v", err)
+	}
+
+	// Verify sub-second window span shorter than min_duration_seconds is rejected.
+	shortA := basePolicy("short-a")
+	shortA.CompletionWindow.Earliest = strPtr("2026-12-14T12:00:00.900Z")
+	shortA.CompletionWindow.Latest = strPtr("2026-12-14T14:00:00Z")
+	shortB := basePolicy("short-b")
+	shortB.CompletionWindow.Earliest = strPtr("2026-12-14T11:00:00Z")
+	shortB.CompletionWindow.Latest = strPtr("2026-12-14T13:00:00.800Z") // 3599.9s overlap < 3600s min
+	shortRes, err := Negotiate(shortA, shortB)
+	if err != nil {
+		t.Fatalf("Negotiate short sub-second overlap: %v", err)
+	}
+	if shortRes.Feasible {
+		t.Fatalf("expected insufficient_window_span for 3599.9s overlap with 3600s min, got feasible: %+v", shortRes.Proposal)
 	}
 }

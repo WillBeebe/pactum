@@ -213,11 +213,24 @@ func runKeygen(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "pactum keygen: %v\n", err)
 		return exitFailure
 	}
-	if err := writeJSONFile(*privOut, kp, 0o600); err != nil {
+	if err := checkDistinctOutputPaths(*privOut, *pubOut); err != nil {
+		fmt.Fprintf(stderr, "pactum keygen: %v\n", err)
+		return exitFailure
+	}
+	if err := ensurePathDoesNotExist(*privOut); err != nil {
+		fmt.Fprintf(stderr, "pactum keygen: %v\n", err)
+		return exitFailure
+	}
+	if err := ensurePathDoesNotExist(*pubOut); err != nil {
+		fmt.Fprintf(stderr, "pactum keygen: %v\n", err)
+		return exitFailure
+	}
+	if err := writeJSONFileExclusive(*privOut, kp, 0o600); err != nil {
 		fmt.Fprintf(stderr, "pactum keygen: write private key: %v\n", err)
 		return exitFailure
 	}
-	if err := writeJSONFile(*pubOut, kp.PublicDoc(), 0o644); err != nil {
+	if err := writeJSONFileExclusive(*pubOut, kp.PublicDoc(), 0o644); err != nil {
+		_ = os.Remove(*privOut)
 		fmt.Fprintf(stderr, "pactum keygen: write public key: %v\n", err)
 		return exitFailure
 	}
@@ -548,4 +561,104 @@ func writeJSONFile(path string, v any, mode os.FileMode) error {
 		}
 	}
 	return os.WriteFile(path, data, mode)
+}
+
+func checkDistinctOutputPaths(privPath, pubPath string) error {
+	absPriv, err := filepath.Abs(privPath)
+	if err != nil {
+		return fmt.Errorf("resolve --priv-out: %w", err)
+	}
+	absPub, err := filepath.Abs(pubPath)
+	if err != nil {
+		return fmt.Errorf("resolve --pub-out: %w", err)
+	}
+	absPriv = filepath.Clean(absPriv)
+	absPub = filepath.Clean(absPub)
+	if absPriv == absPub {
+		return fmt.Errorf("refusing identical --priv-out and --pub-out path %q", privPath)
+	}
+
+	canonPrivDir := resolveExistingPrefix(filepath.Dir(absPriv))
+	canonPubDir := resolveExistingPrefix(filepath.Dir(absPub))
+	if filepath.Join(canonPrivDir, filepath.Base(absPriv)) == filepath.Join(canonPubDir, filepath.Base(absPub)) {
+		return fmt.Errorf("refusing aliased --priv-out (%q) and --pub-out (%q)", privPath, pubPath)
+	}
+	if infoPrivDir, err1 := os.Stat(canonPrivDir); err1 == nil {
+		if infoPubDir, err2 := os.Stat(canonPubDir); err2 == nil {
+			if os.SameFile(infoPrivDir, infoPubDir) && filepath.Base(absPriv) == filepath.Base(absPub) {
+				return fmt.Errorf("refusing aliased --priv-out (%q) and --pub-out (%q)", privPath, pubPath)
+			}
+		}
+	}
+	return nil
+}
+
+func resolveExistingPrefix(dir string) string {
+	dir = filepath.Clean(dir)
+	var tail []string
+	cur := dir
+	for {
+		if resolved, err := filepath.EvalSymlinks(cur); err == nil {
+			for i := len(tail) - 1; i >= 0; i-- {
+				resolved = filepath.Join(resolved, tail[i])
+			}
+			return filepath.Clean(resolved)
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return dir
+		}
+		tail = append(tail, filepath.Base(cur))
+		cur = parent
+	}
+}
+
+func ensurePathDoesNotExist(path string) error {
+	_, err := os.Lstat(path)
+	if err == nil {
+		return fmt.Errorf("refusing to overwrite existing file or symlink %q", path)
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("inspect output path %q: %w", path, err)
+	}
+	return nil
+}
+
+func writeJSONFileExclusive(path string, v any, mode os.FileMode) error {
+	if err := ensurePathDoesNotExist(path); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return err
+	}
+	data = append(data, '\n')
+	if dir := filepath.Dir(path); dir != "" && dir != "." {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+	if err != nil {
+		return fmt.Errorf("create %q exclusively: %w", path, err)
+	}
+	cleanup := func(cause error) error {
+		_ = f.Close()
+		_ = os.Remove(path)
+		return cause
+	}
+	if err := f.Chmod(mode); err != nil {
+		return cleanup(fmt.Errorf("set permissions on %q: %w", path, err))
+	}
+	if _, err := f.Write(data); err != nil {
+		return cleanup(fmt.Errorf("write %q: %w", path, err))
+	}
+	if err := f.Sync(); err != nil {
+		return cleanup(fmt.Errorf("sync %q: %w", path, err))
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(path)
+		return fmt.Errorf("close %q: %w", path, err)
+	}
+	return nil
 }

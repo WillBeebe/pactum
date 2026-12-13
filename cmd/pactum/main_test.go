@@ -236,3 +236,260 @@ func TestCLIConflictAndFailureExits(t *testing.T) {
 		}
 	})
 }
+
+func TestCLIKeygenSafetyRefusesExistingSymlinksAndAliases(t *testing.T) {
+	t.Run("preexisting_0644_priv_file_preserved", func(t *testing.T) {
+		tmp := t.TempDir()
+		priv := filepath.Join(tmp, "priv.json")
+		pub := filepath.Join(tmp, "pub.json")
+		sentinel := []byte("existing-0644-sentinel\n")
+		if err := os.WriteFile(priv, sentinel, 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"keygen", "--party", "test-party", "--priv-out", priv, "--pub-out", pub}, &stdout, &stderr)
+		if code != exitFailure {
+			t.Fatalf("expected exitFailure (%d) on existing 0644 priv target, got %d", exitFailure, code)
+		}
+		got, err := os.ReadFile(priv)
+		if err != nil {
+			t.Fatalf("read preserved priv: %v", err)
+		}
+		if !bytes.Equal(got, sentinel) {
+			t.Fatalf("existing file contents were modified: got %q, want %q", got, sentinel)
+		}
+		info, _ := os.Stat(priv)
+		if info.Mode().Perm() != 0o644 {
+			t.Fatalf("existing file mode changed: got %o, want 0644", info.Mode().Perm())
+		}
+		if _, err := os.Lstat(pub); !os.IsNotExist(err) {
+			t.Fatalf("expected pub file not to be created on failure, stat err=%v", err)
+		}
+	})
+
+	t.Run("preexisting_pub_file_leaves_no_priv_file", func(t *testing.T) {
+		tmp := t.TempDir()
+		priv := filepath.Join(tmp, "priv.json")
+		pub := filepath.Join(tmp, "pub.json")
+		sentinel := []byte("existing-pub-sentinel\n")
+		if err := os.WriteFile(pub, sentinel, 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"keygen", "--party", "test-party", "--priv-out", priv, "--pub-out", pub}, &stdout, &stderr)
+		if code != exitFailure {
+			t.Fatalf("expected exitFailure (%d) on existing pub target, got %d", exitFailure, code)
+		}
+		got, _ := os.ReadFile(pub)
+		if !bytes.Equal(got, sentinel) {
+			t.Fatalf("existing pub contents were modified")
+		}
+		if _, err := os.Lstat(priv); !os.IsNotExist(err) {
+			t.Fatalf("expected priv file not to exist on failure, stat err=%v", err)
+		}
+	})
+
+	t.Run("symlinks_live_and_dangling_rejected", func(t *testing.T) {
+		tmp := t.TempDir()
+		target := filepath.Join(tmp, "target.txt")
+		sentinel := []byte("symlink-target-content\n")
+		if err := os.WriteFile(target, sentinel, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		liveLink := filepath.Join(tmp, "live-priv.link")
+		if err := os.Symlink(target, liveLink); err != nil {
+			t.Skipf("symlink unsupported: %v", err)
+		}
+		danglingLink := filepath.Join(tmp, "dangling-priv.link")
+		if err := os.Symlink(filepath.Join(tmp, "does-not-exist"), danglingLink); err != nil {
+			t.Fatal(err)
+		}
+		pub := filepath.Join(tmp, "pub.json")
+
+		var stdout, stderr bytes.Buffer
+		if code := run([]string{"keygen", "--party", "test-party", "--priv-out", liveLink, "--pub-out", pub}, &stdout, &stderr); code != exitFailure {
+			t.Fatalf("expected exitFailure on live symlink priv target, got %d", code)
+		}
+		got, _ := os.ReadFile(target)
+		if !bytes.Equal(got, sentinel) {
+			t.Fatal("symlink target content was overwritten")
+		}
+		if code := run([]string{"keygen", "--party", "test-party", "--priv-out", danglingLink, "--pub-out", pub}, &stdout, &stderr); code != exitFailure {
+			t.Fatalf("expected exitFailure on dangling symlink priv target, got %d", code)
+		}
+		if _, err := os.Lstat(filepath.Join(tmp, "does-not-exist")); !os.IsNotExist(err) {
+			t.Fatal("dangling symlink target was created")
+		}
+	})
+
+	t.Run("identical_and_aliased_output_paths_rejected", func(t *testing.T) {
+		tmp := t.TempDir()
+		same := filepath.Join(tmp, "same.json")
+		var stdout, stderr bytes.Buffer
+		if code := run([]string{"keygen", "--party", "test-party", "--priv-out", same, "--pub-out", same}, &stdout, &stderr); code != exitFailure {
+			t.Fatalf("expected exitFailure on identical paths, got %d", code)
+		}
+		if _, err := os.Lstat(same); !os.IsNotExist(err) {
+			t.Fatal("expected identical output path not to be created")
+		}
+
+		// Directory symlink alias: realdir/k.json vs linkdir/k.json
+		realDir := filepath.Join(tmp, "realdir")
+		if err := os.MkdirAll(realDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		linkDir := filepath.Join(tmp, "linkdir")
+		if err := os.Symlink(realDir, linkDir); err != nil {
+			t.Skipf("symlink unsupported: %v", err)
+		}
+		aliasPriv := filepath.Join(realDir, "k.json")
+		aliasPub := filepath.Join(linkDir, "k.json")
+		if code := run([]string{"keygen", "--party", "test-party", "--priv-out", aliasPriv, "--pub-out", aliasPub}, &stdout, &stderr); code != exitFailure {
+			t.Fatalf("expected exitFailure on symlink-aliased paths, got %d", code)
+		}
+		if _, err := os.Lstat(aliasPriv); !os.IsNotExist(err) {
+			t.Fatal("expected aliased private path not to be created")
+		}
+	})
+}
+
+func TestCLIRegressionAstraFindings(t *testing.T) {
+	examplesDir := filepath.Join("..", "..", "examples")
+	acmePath := filepath.Join(examplesDir, "policy_acme.json")
+	novaPath := filepath.Join(examplesDir, "policy_nova.json")
+
+	t.Run("case_variant_review_gate_override_rejected", func(t *testing.T) {
+		acmeBytes, err := os.ReadFile(acmePath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Append uppercase duplicate key overriding require_independent_witness=true with false.
+		tampered := bytes.Replace(
+			acmeBytes,
+			[]byte(`"require_independent_witness": true,`),
+			[]byte(`"require_independent_witness": true, "REQUIRE_INDEPENDENT_WITNESS": false,`),
+			1,
+		)
+		badAcme := filepath.Join(t.TempDir(), "acme_case_dup.json")
+		if err := os.WriteFile(badAcme, tampered, 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"negotiate", "--policy-a", badAcme, "--policy-b", novaPath}, &stdout, &stderr)
+		if code != exitFailure {
+			t.Fatalf("expected exitFailure (%d) on case-variant review gate, got %d (stdout=%s)", exitFailure, code, stdout.String())
+		}
+	})
+
+	t.Run("bound_agreement_with_removed_or_nulled_require_human_approval_rejected", func(t *testing.T) {
+		tmp := t.TempDir()
+		acmePriv := filepath.Join(tmp, "acme.priv.json")
+		acmePub := filepath.Join(tmp, "acme.pub.json")
+		novaPriv := filepath.Join(tmp, "nova.priv.json")
+		novaPub := filepath.Join(tmp, "nova.pub.json")
+		propPath := filepath.Join(tmp, "prop.json")
+		appA := filepath.Join(tmp, "app_a.json")
+		appB := filepath.Join(tmp, "app_b.json")
+		agPath := filepath.Join(tmp, "ag.json")
+
+		var out, errBuf bytes.Buffer
+		if run([]string{"keygen", "--party", "acme-requester", "--priv-out", acmePriv, "--pub-out", acmePub}, &out, &errBuf) != exitOK ||
+			run([]string{"keygen", "--party", "nova-executor", "--priv-out", novaPriv, "--pub-out", novaPub}, &out, &errBuf) != exitOK ||
+			run([]string{"negotiate", "--policy-a", acmePath, "--policy-b", novaPath, "--out", propPath}, &out, &errBuf) != exitOK ||
+			run([]string{"approve", "--proposal", propPath, "--key", acmePriv, "--out", appA}, &out, &errBuf) != exitOK ||
+			run([]string{"approve", "--proposal", propPath, "--key", novaPriv, "--out", appB}, &out, &errBuf) != exitOK ||
+			run([]string{"bind", "--proposal", propPath, "--approval-a", appA, "--approval-b", appB, "--pub", acmePub, "--pub", novaPub, "--out", agPath}, &out, &errBuf) != exitOK {
+			t.Fatalf("setup bound agreement failed: %s", errBuf.String())
+		}
+
+		agBytes, err := os.ReadFile(agPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var doc map[string]any
+		if err := json.Unmarshal(agBytes, &doc); err != nil {
+			t.Fatal(err)
+		}
+
+		// Case 1: delete require_human_approval=false
+		delete(doc["terms"].(map[string]any)["review"].(map[string]any), "require_human_approval")
+		omittedPath := filepath.Join(tmp, "ag_omitted.json")
+		omittedBytes, _ := json.MarshalIndent(doc, "", "  ")
+		_ = os.WriteFile(omittedPath, omittedBytes, 0o644)
+
+		var vOut, vErr bytes.Buffer
+		if code := run([]string{"verify", "--agreement", omittedPath, "--pub", acmePub, "--pub", novaPub}, &vOut, &vErr); code != exitFailure {
+			t.Fatalf("expected verify failure when require_human_approval is omitted, got %d", code)
+		}
+
+		// Case 2: set require_human_approval=null
+		doc["terms"].(map[string]any)["review"].(map[string]any)["require_human_approval"] = nil
+		nulledPath := filepath.Join(tmp, "ag_nulled.json")
+		nulledBytes, _ := json.MarshalIndent(doc, "", "  ")
+		_ = os.WriteFile(nulledPath, nulledBytes, 0o644)
+
+		vOut.Reset()
+		vErr.Reset()
+		if code := run([]string{"verify", "--agreement", nulledPath, "--pub", acmePub, "--pub", novaPub}, &vOut, &vErr); code != exitFailure {
+			t.Fatalf("expected verify failure when require_human_approval is null, got %d", code)
+		}
+	})
+
+	t.Run("subsecond_timestamps_preserved_in_negotiate_and_approve", func(t *testing.T) {
+		tmp := t.TempDir()
+		novaBytes, err := os.ReadFile(novaPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fracNovaBytes := bytes.Replace(
+			novaBytes,
+			[]byte(`"2026-12-14T12:00:00Z"`),
+			[]byte(`"2026-12-14T12:00:00.900Z"`),
+			1,
+		)
+		fracNovaPath := filepath.Join(tmp, "nova_frac.json")
+		if err := os.WriteFile(fracNovaPath, fracNovaBytes, 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		var baseOut, fracOut, errBuf bytes.Buffer
+		if code := run([]string{"negotiate", "--policy-a", acmePath, "--policy-b", novaPath}, &baseOut, &errBuf); code != exitOK {
+			t.Fatalf("baseline negotiate failed: %s", errBuf.String())
+		}
+		propPath := filepath.Join(tmp, "prop_frac.json")
+		if code := run([]string{"negotiate", "--policy-a", acmePath, "--policy-b", fracNovaPath, "--out", propPath}, &fracOut, &errBuf); code != exitOK {
+			t.Fatalf("fractional negotiate failed: %s", errBuf.String())
+		}
+
+		var baseRes, fracRes pactum.NegotiationResult
+		_ = json.Unmarshal(baseOut.Bytes(), &baseRes)
+		_ = json.Unmarshal(fracOut.Bytes(), &fracRes)
+		if fracRes.Proposal.Terms.CompletionWindow.Earliest != "2026-12-14T12:00:00.9Z" {
+			t.Fatalf("expected earliest 2026-12-14T12:00:00.9Z, got %q", fracRes.Proposal.Terms.CompletionWindow.Earliest)
+		}
+		if fracRes.Proposal.ProposalDigest == baseRes.Proposal.ProposalDigest {
+			t.Fatal("sub-second earliest timestamp must produce a different proposal_digest")
+		}
+
+		// Verify CLI approve also preserves sub-second approved-at precision.
+		acmePriv := filepath.Join(tmp, "acme.priv.json")
+		acmePub := filepath.Join(tmp, "acme.pub.json")
+		var keyOut, appOut bytes.Buffer
+		if code := run([]string{"keygen", "--party", "acme-requester", "--priv-out", acmePriv, "--pub-out", acmePub}, &keyOut, &errBuf); code != exitOK {
+			t.Fatalf("keygen failed: %s", errBuf.String())
+		}
+		if code := run([]string{"approve", "--proposal", propPath, "--key", acmePriv, "--approved-at", "2026-12-14T12:00:00.900Z"}, &appOut, &errBuf); code != exitOK {
+			t.Fatalf("approve failed: %s", errBuf.String())
+		}
+		var app pactum.Approval
+		if err := json.Unmarshal(appOut.Bytes(), &app); err != nil {
+			t.Fatalf("unmarshal approval: %v", err)
+		}
+		if app.ApprovedAt != "2026-12-14T12:00:00.9Z" {
+			t.Fatalf("expected CLI approve to preserve 2026-12-14T12:00:00.9Z, got %q", app.ApprovedAt)
+		}
+	})
+}
