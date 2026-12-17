@@ -1,4 +1,22 @@
-# pactum
+<p align="center">
+  <img src="site/logo.svg" width="72" height="72" alt="Pactum" />
+</p>
+
+<h1 align="center">Pactum</h1>
+
+<p align="center">
+  <strong>Find the terms both sides allow.</strong><br />
+  Intersect two policies, report every conflict by field and bind both approvals to one revision.
+</p>
+
+<p align="center">
+  <a href="https://pactum.fyi">Website</a> ·
+  <a href="site/agents.md">Agent Brief</a> ·
+  <a href="#quickstart--working-commands">Quickstart</a> ·
+  <a href="examples">Example Policies</a> ·
+  <a href="#known-limitations">Limits</a> ·
+  <a href="https://catena.fyi">Catena</a>
+</p>
 
 > Experimental standalone first milestone of `github.com/WillBeebe/pactum` — a deterministic, offline two-party policy negotiation and cryptographic approval-binding engine for agent collaborations.
 
@@ -152,3 +170,7 @@ None of the integrations below are active in this standalone milestone; they rep
 Run `go run ./cmd/pactum demo` to print an example report for [Legatus](https://github.com/WillBeebe/legatus).
 
 The [Nexum ecosystem roadmap](https://github.com/WillBeebe/nexum/blob/main/docs/ECOSYSTEM_ROADMAP.md) covers signed agreements, encrypted calls with [Comlink](https://github.com/WillBeebe/comlink-client), and coordinated work with [Nectere](https://github.com/WillBeebe/nectere).
+
+## Website
+
+The static site for [pactum.fyi](https://pactum.fyi) lives in [site/](site/) and has no dependencies. Check it with `python3 site/build.py --check`, or run `python3 site/build.py` and serve `site/dist`. To deploy, set the Vercel root directory to `site`.

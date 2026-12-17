@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f8f9fc" media="(prefers-color-scheme: light)">
+<title>Pactum — Find the terms both sides allow</title>
+<meta name="description" content="Intersect two policies, report every conflict by field and bind both approvals to one revision.">
+<link rel="canonical" href="https://pactum.fyi/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://pactum.fyi/">
+<meta property="og:title" content="Pactum — Find the terms both sides allow">
+<meta property="og:description" content="Intersect two policies, report every conflict by field and bind both approvals to one revision.">
+<meta property="og:image" content="https://pactum.fyi/favicon.png">
+<meta name="twitter:card" content="summary">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<link rel="icon" type="image/png" href="./favicon.png" sizes="128x128">
+<link rel="icon" href="./favicon.ico" sizes="any">
+<link rel="stylesheet" href="./style.css">
+<script src="./site.js" defer></script>
+</head>
+<body>
+<div class="site" data-page="lead" data-name="Pactum" data-default="agreement" style="--accent-l:#b0264a;--accent-d:#ff9db0;--second-l:#0a7362;--second-d:#59d7b3">
+<a href="#main" class="skip">Skip to content</a>
+<header><div class="wrap top">
+<a class="brand" href="#terms" aria-label="Pactum home">
+<svg aria-hidden="true" width="34" height="34" viewBox="0 0 36 36" fill="none" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round"><path class="mk-a" d="M16 8H8v20h8"/><path class="mk-b" d="M20 8h8v20h-8"/><path class="mk-a" d="M13 18h10"/></svg>pactum</a>
+<nav class="primary" aria-label="Pactum">
+  <a href="#terms">Terms</a><a href="#inspector">Inspector</a><a href="#guide">Guide</a>
+</nav>
+<nav class="network" aria-label="Ecosystem"><a href="https://catena.fyi/" target="_blank" rel="noopener">Catena ↗</a><a href="https://nexum.fyi/" target="_blank" rel="noopener">Nexum ↗</a><a href="https://comlink.fyi/" target="_blank" rel="noopener">Comlink ↗</a><a href="https://nectere.fyi/" target="_blank" rel="noopener">Nectere ↗</a><a href="https://github.com/WillBeebe/pactum" target="_blank" rel="noopener">GitHub ↗</a></nav>
+<a class="action" data-brief href="./agents.md"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="7" width="11" height="11" rx="2"/><path d="M4 13H3a1 1 0 0 1-1-1V4a2 2 0 0 1 2-2h8a1 1 0 0 1 1 1v1"/></svg>Copy setup brief</a>
+</div></header>
+<div class="wrap shell">
+<div role="status" class="copy-status"></div>
+<textarea id="agent-instructions" class="brief-field" hidden readonly aria-label="Setup brief"># Try Pactum locally
+
+Intersect two policies, report every conflict by field and bind both approvals to one revision.
+
+- Source: https://github.com/WillBeebe/pactum
+- Website: https://pactum.fyi/
+- Collection: https://catena.fyi (Catena, infrastructure for verifiable multi-agent cooperation)
+
+## Get Pactum
+
+Use Git and Go 1.26 or newer. Pactum uses only the standard library and runs offline. Build the command once so that its exit codes reach your shell.
+
+```sh
+git clone https://github.com/WillBeebe/pactum.git
+cd pactum
+go build -o bin/pactum ./cmd/pactum
+```
+
+## Negotiate
+
+Intersect the two example policies. The negotiation is feasible, so the command exits 0.
+
+```sh
+bin/pactum negotiate \
+  --policy-a examples/policy_acme.json \
+  --policy-b examples/policy_nova.json
+```
+
+## See a conflict
+
+Now try a policy that cannot agree. Expect exit code 3 and structured conflicts on standard output.
+
+```sh
+bin/pactum negotiate \
+  --policy-a examples/policy_acme.json \
+  --policy-b examples/policy_conflict.json
+```
+
+## Limits
+
+Pactum computes policy intersections and verifies approvals. It never executes tools, invokes models or calls external APIs. Pin public keys out of band before relying on an agreement.
+</textarea>
+<noscript><p>Read the walkthrough below or <a href="./agents.md">open the setup brief</a>. The interactive checks need JavaScript.</p></noscript>
+<main id="main" tabindex="-1">
+<section class="view" id="terms" aria-label="Terms">
+  <div class="eyebrow lead">Go library &amp; CLI &nbsp; / &nbsp; Experimental</div>
+  <h1 tabindex="-1">Find the terms both sides allow.</h1>
+  <p class="deck">Pactum intersects two policies, reports every conflict by field and binds both approvals to one revision. Follow two example policies from negotiation to a signed agreement.</p>
+  <div class="panel">
+    <div class="bar between">
+      <span><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" aria-hidden="true"><path d="M5 6v8m2 0h3q5 0 5-5V6"/><circle cx="5" cy="4" r="2"/><circle cx="15" cy="4" r="2"/><circle cx="5" cy="16" r="2"/></svg>Negotiate two policies</span>
+      <span class="sub">examples <span class="path">/ policy_acme · policy_nova</span></span>
+    </div>
+    <div class="map" data-active="agreement">
+      <svg class="lines" viewBox="0 0 1000 320" preserveAspectRatio="none" fill="none" stroke="currentColor" aria-hidden="true">
+<g class="branch c-accent" data-branch="tools">
+<path d="M 0 160 C 156 120 185 98 378 58 M 622 58 C 815 18 844 200 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 124 185 94 378 58 M 622 58 C 815 22 844 196 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 128 185 90 378 58 M 622 58 C 815 26 844 192 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 132 185 86 378 58 M 622 58 C 815 30 844 188 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 136 185 82 378 58 M 622 58 C 815 34 844 184 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 140 185 78 378 58 M 622 58 C 815 38 844 180 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 144 185 74 378 58 M 622 58 C 815 42 844 176 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 148 185 70 378 58 M 622 58 C 815 46 844 172 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 152 185 66 378 58 M 622 58 C 815 50 844 168 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 156 185 62 378 58 M 622 58 C 815 54 844 164 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 160 185 58 378 58 M 622 58 C 815 58 844 160 1000 160" stroke-opacity=".82"/>
+<path d="M 0 160 C 156 164 185 54 378 58 M 622 58 C 815 62 844 156 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 168 185 50 378 58 M 622 58 C 815 66 844 152 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 172 185 46 378 58 M 622 58 C 815 70 844 148 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 176 185 42 378 58 M 622 58 C 815 74 844 144 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 180 185 38 378 58 M 622 58 C 815 78 844 140 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 184 185 34 378 58 M 622 58 C 815 82 844 136 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 188 185 30 378 58 M 622 58 C 815 86 844 132 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 192 185 26 378 58 M 622 58 C 815 90 844 128 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 196 185 22 378 58 M 622 58 C 815 94 844 124 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 200 185 18 378 58 M 622 58 C 815 98 844 120 1000 160" stroke-opacity=".28"/>
+</g>
+<g class="branch c-mint" data-branch="budget">
+<path d="M 0 160 C 156 120 185 200 378 160 M 622 160 C 815 120 844 200 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 124 185 196 378 160 M 622 160 C 815 124 844 196 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 128 185 192 378 160 M 622 160 C 815 128 844 192 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 132 185 188 378 160 M 622 160 C 815 132 844 188 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 136 185 184 378 160 M 622 160 C 815 136 844 184 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 140 185 180 378 160 M 622 160 C 815 140 844 180 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 144 185 176 378 160 M 622 160 C 815 144 844 176 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 148 185 172 378 160 M 622 160 C 815 148 844 172 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 152 185 168 378 160 M 622 160 C 815 152 844 168 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 156 185 164 378 160 M 622 160 C 815 156 844 164 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 160 185 160 378 160 M 622 160 C 815 160 844 160 1000 160" stroke-opacity=".82"/>
+<path d="M 0 160 C 156 164 185 156 378 160 M 622 160 C 815 164 844 156 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 168 185 152 378 160 M 622 160 C 815 168 844 152 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 172 185 148 378 160 M 622 160 C 815 172 844 148 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 176 185 144 378 160 M 622 160 C 815 176 844 144 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 180 185 140 378 160 M 622 160 C 815 180 844 140 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 184 185 136 378 160 M 622 160 C 815 184 844 136 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 188 185 132 378 160 M 622 160 C 815 188 844 132 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 192 185 128 378 160 M 622 160 C 815 192 844 128 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 196 185 124 378 160 M 622 160 C 815 196 844 124 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 200 185 120 378 160 M 622 160 C 815 200 844 120 1000 160" stroke-opacity=".28"/>
+</g>
+<g class="branch c-second" data-branch="window">
+<path d="M 0 160 C 156 120 185 302 378 262 M 622 262 C 815 222 844 200 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 124 185 298 378 262 M 622 262 C 815 226 844 196 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 128 185 294 378 262 M 622 262 C 815 230 844 192 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 132 185 290 378 262 M 622 262 C 815 234 844 188 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 136 185 286 378 262 M 622 262 C 815 238 844 184 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 140 185 282 378 262 M 622 262 C 815 242 844 180 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 144 185 278 378 262 M 622 262 C 815 246 844 176 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 148 185 274 378 262 M 622 262 C 815 250 844 172 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 152 185 270 378 262 M 622 262 C 815 254 844 168 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 156 185 266 378 262 M 622 262 C 815 258 844 164 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 160 185 262 378 262 M 622 262 C 815 262 844 160 1000 160" stroke-opacity=".82"/>
+<path d="M 0 160 C 156 164 185 258 378 262 M 622 262 C 815 266 844 156 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 168 185 254 378 262 M 622 262 C 815 270 844 152 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 172 185 250 378 262 M 622 262 C 815 274 844 148 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 176 185 246 378 262 M 622 262 C 815 278 844 144 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 180 185 242 378 262 M 622 262 C 815 282 844 140 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 184 185 238 378 262 M 622 262 C 815 286 844 136 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 188 185 234 378 262 M 622 262 C 815 290 844 132 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 192 185 230 378 262 M 622 262 C 815 294 844 128 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 196 185 226 378 262 M 622 262 C 815 298 844 124 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 200 185 222 378 262 M 622 262 C 815 302 844 120 1000 160" stroke-opacity=".28"/>
+</g>
+</svg>
+      <a href="#terms/policies" class="hub start t-accent" data-node="policies">
+        <span class="emblem"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="3" y="9" width="16" height="14" rx="3"/><rect x="13" y="9" width="16" height="14" rx="3"/></svg></span>
+        <span class="name">Two policies<small>Valid</small></span></a>
+      <div class="checks"><a href="#terms/tools" data-node="tools" class="t-ok"><svg class="badge" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>Tools &amp; regions<small>3 tools · us-west</small></span></a><a href="#terms/budget" data-node="budget" class="t-ok"><svg class="badge" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>Budget<small>$100 to $250</small></span></a><a href="#terms/window" data-node="window" class="t-ok"><svg class="badge" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>Window &amp; review<small>48 h · 2–3 reviewers</small></span></a></div>
+      <a href="#terms/agreement" class="hub end t-ok" data-node="agreement">
+        <span class="emblem"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="16" cy="13" r="9"/><path d="m11.5 13 3 3 6-6M11 21l-2 8 7-3 7 3-2-8"/></svg></span>
+        <span class="name">Agreement<small>Bound · revision 1</small></span></a>
+    </div>
+    <div class="outcome between"><div role="status"><p data-caption="policies"><strong>Two parties, five policy domains.</strong> Each side states its own limits for tools, data regions, budget, timing and review.</p><p data-caption="tools"><strong>Allowed sets intersect, required sets combine.</strong> Three tools survive both allowlists. Only us-west appears in both region lists.</p><p data-caption="budget"><strong>The ranges overlap from $100 to $250.</strong> Acme allows $50 to $250. Nova needs $100 to $400. Integer cents avoid rounding.</p><p data-caption="window"><strong>Two days and at least two reviewers.</strong> The windows overlap from 14 December 12:00 to 16 December 12:00 UTC. An independent witness is required.</p><p data-caption="agreement" class="is-default"><strong>Both approvals bind one revision.</strong> Each party signs the same terms digest. Pactum verifies both against pinned keys and seals revision 1.</p></div>
+      <a class="more inspect-link" href="#inspector/agreement">Inspect evidence →</a>
+    </div>
+  </div>
+  <div class="foot between"><a href="https://github.com/WillBeebe/pactum/tree/main/examples" target="_blank" rel="noopener">View the example policies ↗</a><a href="#guide">Run it locally →</a></div>
+  <div class="features"><div><h3>The same answer in either order</h3><p>Negotiation is deterministic and commutative. Both parties compute identical canonical JSON, the same terms digest and the same conflict list.</p></div><div><h3>Conflicts name the field</h3><p>When two valid policies cannot agree, Pactum exits 3 and lists each conflict by field. It never ranks preferences or trades one limit for another.</p></div><div><h3>Approvals cannot be replayed</h3><p>Each approval binds a revision and its predecessor. Reverting to earlier terms, swapping parties or skipping a revision fails verification.</p></div></div>
+</section>
+
+<section class="view" id="inspector" aria-label="Inspector">
+  <h1 tabindex="-1">Inspect the terms.</h1>
+  <p class="deck">See how each policy domain narrowed and what both parties signed. Change a byte in the agreed tools to see the digest move.</p>
+  <div class="panel">
+    <div class="bar between"><span class="eyebrow">Negotiate two policies</span><span class="sub">Example policies · acme × nova</span></div>
+    <div class="split">
+      <nav class="timeline interactive" aria-label="Evidence records"><a href="#inspector/policies" data-step="policies"><i></i><span>Two policies<small>Valid</small></span></a><a href="#inspector/tools" data-step="tools"><i></i><span>Tools &amp; regions<small>3 tools · us-west</small></span></a><a href="#inspector/budget" data-step="budget"><i></i><span>Budget<small>$100 to $250</small></span></a><a href="#inspector/window" data-step="window"><i></i><span>Window &amp; review<small>48 h · 2–3 reviewers</small></span></a><a href="#inspector/agreement" data-step="agreement"><i></i><span>Agreement<small>Bound · revision 1</small></span></a></nav>
+      <div class="reading">
+        <div aria-live="polite">
+        <article data-record="policies" class="t-accent">
+          <div class="between"><span class="eyebrow">Record 01 / 05</span>
+            <span class="status">Valid</span></div>
+          <h2>Two parties, five policy domains</h2><p>Acme and Nova each write a policy covering tools, data regions, budget, completion window and review. Pactum rejects duplicate keys, unknown fields and missing values before it compares anything. Either argument order gives the same canonical result.</p>
+          <dl><dt>Command</dt><dd>pactum negotiate</dd><dt>Order of arguments</dt><dd>Negotiate(A, B) == Negotiate(B, A)</dd></dl>
+          
+        </article>
+        <article data-record="tools" class="t-ok">
+          <div class="between"><span class="eyebrow">Record 02 / 05</span>
+            <span class="status">3 tools · us-west</span></div>
+          <h2>Allowed sets intersect, required sets combine</h2><p>The mutual allowlist is go-test, read-file and static-check. The combined required set is the same three tools, so nothing required is disallowed. The only shared data region is us-west.</p>
+          <dl><dt>Domains</dt><dd>tools · data_regions</dd><dt>Outside the overlap</dt><dd>git-diff · write-patch</dd></dl>
+          
+          <div class="artifact" data-size="38" data-digest="1980e13b85c2b3d5855b3dc03646047a96fad1cadec224185f28d6d1c9f45001">
+            <label for="bytes-pactum-tools">Output · mutual allowlist</label>
+            <textarea id="bytes-pactum-tools" rows="2" spellcheck="false" maxlength="2048">[&quot;go-test&quot;,&quot;read-file&quot;,&quot;static-check&quot;]</textarea>
+            <div class="hash">SHA-256 · 38 bytes <code>1980e13b85c2b3d5855b3dc03646047a96fad1cadec224185f28d6d1c9f45001</code></div>
+            <div class="check actions interactive">
+              <button class="small" type="button" data-check>Check bytes</button>
+              <button class="plain" type="button" data-reset>Reset</button>
+              <span role="status"></span>
+            </div>
+          </div>
+        </article>
+        <article data-record="budget" class="t-ok">
+          <div class="between"><span class="eyebrow">Record 03 / 05</span>
+            <span class="status">$100 to $250</span></div>
+          <h2>The ranges overlap from $100 to $250</h2><p>Both policies use USD. Pactum takes the higher minimum and the lower maximum, in integer cents, so no floating-point rounding can change a signed result.</p>
+          <dl><dt>Domain</dt><dd>budget</dd><dt>Range in cents</dt><dd>10000 .. 25000</dd></dl>
+          
+        </article>
+        <article data-record="window" class="t-ok">
+          <div class="between"><span class="eyebrow">Record 04 / 05</span>
+            <span class="status">48 h · 2–3 reviewers</span></div>
+          <h2>Two days and at least two reviewers</h2><p>The completion windows overlap for 48 hours. Reviewer counts intersect at two to three. Acme requires an independent witness, so the agreement does too. Witness attestation is the required review mode.</p>
+          <dl><dt>Domains</dt><dd>completion_window · review</dd><dt>Overlap</dt><dd>2026-12-14T12:00Z .. 2026-12-16T12:00Z</dd></dl>
+          
+        </article>
+        <article data-record="agreement" class="t-ok">
+          <div class="between"><span class="eyebrow">Record 05 / 05</span>
+            <span class="status">Bound · revision 1</span></div>
+          <h2>Both approvals bind one revision</h2><p>Each party signs an Ed25519 approval over the party, the revision, the terms digest and the predecessor and proposal digests. <code>bind</code> checks both signatures against pinned public keys and computes the agreement digest. An amendment becomes revision 2 and chains to this one.</p>
+          <dl><dt>Command</dt><dd>pactum approve · bind</dd><dt>Stale amendment</dt><dd>Rejected</dd></dl>
+          
+        </article></div>
+        <p class="hint byte-help">Your browser checks the size and SHA-256 digest of the example bytes locally. Run the CLI to verify approvals and agreement digests.</p>
+        <div class="between actions interactive"><a class="see-node" href="#terms">← View in terms</a><a class="more next" href="#inspector/budget">Next record →</a></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes"><details><summary>What if the policies cannot agree?</summary><p>Negotiate Acme’s policy against the conflict example. No tool, region, budget range, window or review mode is shared. The command exits 3 and prints the conflicts as JSON on standard output.</p></details><details><summary>How does an amendment work?</summary><p>An amendment is the next revision. Its predecessor digest is the agreement digest of the revision before it. Chain verification detects tampered terms, key substitution, approval replay, party swaps, skipped revisions and stale amendments that target a superseded revision.</p></details><details><summary>Where does Pactum sit in the compute exchange?</summary><p>Nectere uses Pactum for signed compute reservation contracts and approval keys. Pactum and Nexum bind the final job before the provider can issue a Fabrica grant. A signed offer alone carries no authority to start a worker.</p><a href="https://github.com/WillBeebe/nectere/tree/main/cmd/nectere-compute" target="_blank" rel="noopener">Signed compute reservations in Nectere ↗</a></details><details><summary>What does Pactum not do?</summary><p>It never executes tools, calls models or provisions infrastructure. It models exactly two parties and enforces nothing at runtime. Public keys are pinned from local files, with no rotation or revocation yet.</p></details></div>
+</section>
+
+<section class="view" id="guide" aria-label="Guide">
+  <div class="opening">
+    <div>
+      <div class="eyebrow">Pactum &nbsp; / &nbsp; Quick start</div>
+      <h1 tabindex="-1">Your first<br><em>pact.</em></h1>
+      <p class="deck">Negotiate two example policies offline. Then try a pair that cannot agree and read the conflicts.</p>
+    </div>
+    <svg viewBox="0 0 512 320" aria-hidden="true" class="engraving" fill="none" stroke="currentColor" stroke-width="1">
+<g class="e-a">
+<circle cx="205.0" cy="160" r="128.0"/>
+<circle cx="207.6" cy="160" r="124.0"/>
+<circle cx="210.2" cy="160" r="120.0"/>
+<circle cx="212.8" cy="160" r="116.0"/>
+<circle cx="215.4" cy="160" r="112.0"/>
+<circle cx="218.0" cy="160" r="108.0"/>
+<circle cx="220.6" cy="160" r="104.0"/>
+<circle cx="223.2" cy="160" r="100.0"/>
+<circle cx="225.8" cy="160" r="96.0"/>
+<circle cx="228.4" cy="160" r="92.0"/>
+<circle cx="231.0" cy="160" r="88.0"/>
+<circle cx="233.6" cy="160" r="84.0"/>
+<circle cx="236.2" cy="160" r="80.0"/>
+<circle cx="238.8" cy="160" r="76.0"/>
+<circle cx="241.4" cy="160" r="72.0"/>
+<circle cx="244.0" cy="160" r="68.0"/>
+<circle cx="246.6" cy="160" r="64.0"/>
+<circle cx="249.2" cy="160" r="60.0"/>
+<circle cx="251.8" cy="160" r="56.0"/>
+<circle cx="254.4" cy="160" r="52.0"/>
+<circle cx="257.0" cy="160" r="48.0"/>
+<circle cx="259.6" cy="160" r="44.0"/>
+<circle cx="262.2" cy="160" r="40.0"/>
+<circle cx="264.8" cy="160" r="36.0"/>
+<circle cx="267.4" cy="160" r="32.0"/>
+<circle cx="270.0" cy="160" r="28.0"/>
+</g>
+<g class="e-b">
+<circle cx="307.0" cy="160" r="128.0"/>
+<circle cx="304.4" cy="160" r="124.0"/>
+<circle cx="301.8" cy="160" r="120.0"/>
+<circle cx="299.2" cy="160" r="116.0"/>
+<circle cx="296.6" cy="160" r="112.0"/>
+<circle cx="294.0" cy="160" r="108.0"/>
+<circle cx="291.4" cy="160" r="104.0"/>
+<circle cx="288.8" cy="160" r="100.0"/>
+<circle cx="286.2" cy="160" r="96.0"/>
+<circle cx="283.6" cy="160" r="92.0"/>
+<circle cx="281.0" cy="160" r="88.0"/>
+<circle cx="278.4" cy="160" r="84.0"/>
+<circle cx="275.8" cy="160" r="80.0"/>
+<circle cx="273.2" cy="160" r="76.0"/>
+<circle cx="270.6" cy="160" r="72.0"/>
+<circle cx="268.0" cy="160" r="68.0"/>
+<circle cx="265.4" cy="160" r="64.0"/>
+<circle cx="262.8" cy="160" r="60.0"/>
+<circle cx="260.2" cy="160" r="56.0"/>
+<circle cx="257.6" cy="160" r="52.0"/>
+<circle cx="255.0" cy="160" r="48.0"/>
+<circle cx="252.4" cy="160" r="44.0"/>
+<circle cx="249.8" cy="160" r="40.0"/>
+<circle cx="247.2" cy="160" r="36.0"/>
+<circle cx="244.6" cy="160" r="32.0"/>
+<circle cx="242.0" cy="160" r="28.0"/>
+</g>
+</svg>
+  </div>
+  <div class="folio between"><h2>Run it locally</h2><span class="eyebrow interactive folio-step">Step 01 of 03</span></div>
+  <nav class="chapters interactive" aria-label="Getting started"><a href="#guide/start"><i>01</i>Get Pactum</a><a href="#guide/negotiate"><i>02</i>Negotiate</a><a href="#guide/conflict"><i>03</i>See a conflict</a></nav>
+  <div class="chapters-body"><article data-chapter="start"><p>Use Git and Go 1.26 or newer. Pactum uses only the standard library and runs offline. Build the command once so that its exit codes reach your shell.</p><div class="commands"><pre><code>git clone https://github.com/WillBeebe/pactum.git
+cd pactum
+go build -o bin/pactum ./cmd/pactum</code></pre><button class="small interactive" type="button" data-copy>Copy commands</button></div><a class="more interactive" href="#guide/negotiate">Negotiate →</a></article><article data-chapter="negotiate"><p>Intersect the two example policies. The negotiation is feasible, so the command exits 0.</p><div class="commands"><pre><code>bin/pactum negotiate \
+  --policy-a examples/policy_acme.json \
+  --policy-b examples/policy_nova.json</code></pre><button class="small interactive" type="button" data-copy>Copy commands</button></div><a class="more interactive" href="#guide/conflict">See a conflict →</a></article><article data-chapter="conflict"><p>Now try a policy that cannot agree. Expect exit code 3 and structured conflicts on standard output.</p><div class="commands"><pre><code>bin/pactum negotiate \
+  --policy-a examples/policy_acme.json \
+  --policy-b examples/policy_conflict.json</code></pre><button class="small interactive" type="button" data-copy>Copy commands</button></div><a class="more" href="#inspector/tools">Inspect the terms →</a></article></div>
+  <div class="foot between"><span>Go 1.26+ · standard library only</span><a href="https://github.com/WillBeebe/pactum" target="_blank" rel="noopener">Read the README ↗</a></div>
+  <div class="notes"><details><summary>How do I sign and bind an agreement?</summary><p>Generate a key for each party, write the proposal to a file, have both parties approve it and bind the two approvals against pinned public keys.</p><div class="commands"><pre><code>WORK=$(mktemp -d)
+go run ./cmd/pactum keygen --party acme-requester --priv-out &quot;$WORK/acme.priv.json&quot; --pub-out &quot;$WORK/acme.pub.json&quot;
+go run ./cmd/pactum keygen --party nova-executor  --priv-out &quot;$WORK/nova.priv.json&quot; --pub-out &quot;$WORK/nova.pub.json&quot;
+go run ./cmd/pactum negotiate --policy-a examples/policy_acme.json \
+  --policy-b examples/policy_nova.json --out &quot;$WORK/proposal_v1.json&quot;
+go run ./cmd/pactum approve --proposal &quot;$WORK/proposal_v1.json&quot; --key &quot;$WORK/acme.priv.json&quot; --out &quot;$WORK/acme_v1.approval.json&quot;
+go run ./cmd/pactum approve --proposal &quot;$WORK/proposal_v1.json&quot; --key &quot;$WORK/nova.priv.json&quot; --out &quot;$WORK/nova_v1.approval.json&quot;
+go run ./cmd/pactum bind --proposal &quot;$WORK/proposal_v1.json&quot; \
+  --approval-a &quot;$WORK/acme_v1.approval.json&quot; --approval-b &quot;$WORK/nova_v1.approval.json&quot; \
+  --pub &quot;$WORK/acme.pub.json&quot; --pub &quot;$WORK/nova.pub.json&quot; --out &quot;$WORK/agreement_v1.json&quot;</code></pre><button class="small interactive" type="button" data-copy>Copy</button></div></details><details><summary>What do the exit codes mean?</summary><p>0 is success. 1 is a policy validation failure, a signature or digest failure, a stale amendment or a file error. 2 is a usage error. 3 means both policies are valid but cannot agree.</p></details></div>
+</section>
+</main>
+<footer class="between"><nav class="network" aria-label="Resources"><a href="https://catena.fyi/" target="_blank" rel="noopener">Catena ↗</a><a href="https://nexum.fyi/" target="_blank" rel="noopener">Nexum ↗</a><a href="https://comlink.fyi/" target="_blank" rel="noopener">Comlink ↗</a><a href="https://nectere.fyi/" target="_blank" rel="noopener">Nectere ↗</a><a href="https://github.com/WillBeebe/pactum" target="_blank" rel="noopener">GitHub ↗</a><a href="./agents.md">agents.md</a></nav><span>Experimental · two parties</span></footer>
+</div>
+</div>
+</body>
+</html>
