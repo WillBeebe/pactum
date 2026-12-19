@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#f8f9fc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#080b13" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f6fa" media="(prefers-color-scheme: light)">
 <title>Pactum — Find the terms both sides allow</title>
 <meta name="description" content="Intersect two policies, report every conflict by field and bind both approvals to one revision.">
 <link rel="canonical" href="https://pactum.fyi/">
@@ -24,13 +24,22 @@
 <body>
 <div class="site" data-page="lead" data-name="Pactum" data-default="agreement" style="--accent-l:#b0264a;--accent-d:#ff9db0;--second-l:#0a7362;--second-d:#59d7b3">
 <a href="#main" class="skip">Skip to content</a>
+<div class="rail"><nav class="wrap network" aria-label="Ecosystem">
+  <a href="https://catena.fyi/">Catena</a>
+  <a href="https://comlink.fyi/">Comlink</a>
+  <a href="https://nexum.fyi/">Nexum</a>
+  <a href="https://fari.fyi/">Fari</a>
+  <a href="https://nectere.fyi/">Nectere</a>
+  <a class="engineering" href="https://catena.fyi/engineering.html">Engineering</a>
+  <a href="https://catena.fyi/#collection">Collection</a>
+  <a href="https://github.com/WillBeebe/pactum" target="_blank" rel="noopener">GitHub ↗</a>
+</nav></div>
 <header><div class="wrap top">
 <a class="brand" href="#terms" aria-label="Pactum home">
 <svg aria-hidden="true" width="34" height="34" viewBox="0 0 36 36" fill="none" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round"><path class="mk-a" d="M16 8H8v20h8"/><path class="mk-b" d="M20 8h8v20h-8"/><path class="mk-a" d="M13 18h10"/></svg>pactum</a>
 <nav class="primary" aria-label="Pactum">
   <a href="#terms">Terms</a><a href="#inspector">Inspector</a><a href="#guide">Guide</a>
 </nav>
-<nav class="network" aria-label="Ecosystem"><a href="https://catena.fyi/" target="_blank" rel="noopener">Catena ↗</a><a href="https://nexum.fyi/" target="_blank" rel="noopener">Nexum ↗</a><a href="https://comlink.fyi/" target="_blank" rel="noopener">Comlink ↗</a><a href="https://nectere.fyi/" target="_blank" rel="noopener">Nectere ↗</a><a href="https://github.com/WillBeebe/pactum" target="_blank" rel="noopener">GitHub ↗</a></nav>
 <a class="action" data-brief href="./agents.md"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="7" width="11" height="11" rx="2"/><path d="M4 13H3a1 1 0 0 1-1-1V4a2 2 0 0 1 2-2h8a1 1 0 0 1 1 1v1"/></svg>Copy setup brief</a>
 </div></header>
 <div class="wrap shell">
@@ -81,7 +90,7 @@ Pactum computes policy intersections and verifies approvals. It never executes t
 <noscript><p>Read the walkthrough below or <a href="./agents.md">open the setup brief</a>. The interactive checks need JavaScript.</p></noscript>
 <main id="main" tabindex="-1">
 <section class="view" id="terms" aria-label="Terms">
-  <div class="eyebrow lead">Go library &amp; CLI &nbsp; / &nbsp; Experimental</div>
+  <div class="eyebrow lead">Go library &amp; CLI &nbsp; / &nbsp; Experiment</div>
   <h1 tabindex="-1">Find the terms both sides allow.</h1>
   <p class="deck">Pactum intersects two policies, reports every conflict by field and binds both approvals to one revision. Follow two example policies from negotiation to a signed agreement.</p>
   <div class="panel">
@@ -327,7 +336,16 @@ go run ./cmd/pactum bind --proposal &quot;$WORK/proposal_v1.json&quot; \
   --pub &quot;$WORK/acme.pub.json&quot; --pub &quot;$WORK/nova.pub.json&quot; --out &quot;$WORK/agreement_v1.json&quot;</code></pre><button class="small interactive" type="button" data-copy>Copy</button></div></details><details><summary>What do the exit codes mean?</summary><p>0 is success. 1 is a policy validation failure, a signature or digest failure, a stale amendment or a file error. 2 is a usage error. 3 means both policies are valid but cannot agree.</p></details></div>
 </section>
 </main>
-<footer class="between"><nav class="network" aria-label="Resources"><a href="https://catena.fyi/" target="_blank" rel="noopener">Catena ↗</a><a href="https://nexum.fyi/" target="_blank" rel="noopener">Nexum ↗</a><a href="https://comlink.fyi/" target="_blank" rel="noopener">Comlink ↗</a><a href="https://nectere.fyi/" target="_blank" rel="noopener">Nectere ↗</a><a href="https://cogitamus.fyi/" target="_blank" rel="noopener">Cogitamus research ↗</a><a href="https://github.com/WillBeebe/pactum" target="_blank" rel="noopener">GitHub ↗</a><a href="./agents.md">agents.md</a></nav><span>Experimental · two parties</span></footer>
+<footer class="between"><nav class="network" aria-label="Resources">
+  <a href="https://catena.fyi/">Catena</a>
+  <a href="https://comlink.fyi/">Comlink</a>
+  <a href="https://nexum.fyi/">Nexum</a>
+  <a href="https://fari.fyi/">Fari</a>
+  <a href="https://nectere.fyi/">Nectere</a>
+  <a href="https://cogitamus.fyi/" target="_blank" rel="noopener">Cogitamus research ↗</a>
+  <a href="https://github.com/WillBeebe/pactum" target="_blank" rel="noopener">GitHub ↗</a>
+  <a href="./agents.md">agents.md</a>
+</nav><span>Experiment · two parties</span></footer>
 </div>
 </div>
 </body>
