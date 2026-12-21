@@ -1,12 +1,21 @@
 <p align="center">
-  <img src="site/logo.svg" width="72" height="72" alt="Pactum" />
+  <img src="assets/logo.svg" width="72" height="72" alt="Pactum" />
 </p>
 
 <h1 align="center">Pactum</h1>
 
 <p align="center">
-  <strong>Find the terms both sides allow.</strong><br />
+  <em>pac·tum</em> · pact · <strong>The two plates</strong><br />
+  <strong>We can run in Paris or Frankfurt. — Frankfurt, then.</strong><br />
   Intersect two policies, report every conflict by field and bind both approvals to one revision.
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/stack-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/stack-light.svg" />
+    <img src="assets/stack-light.svg" width="840" height="176" alt="Pactum light header plate: The two plates — letterpress cream paper with blue and red overlapping brackets" />
+  </picture>
 </p>
 
 <p align="center">
@@ -19,13 +28,15 @@
 </p>
 
 <p align="center">
-  <a href="https://catena.fyi/">Catena</a> ·
+  <a href="https://catena.fyi/">Catena 1.0</a> ·
   <a href="https://comlink.fyi/">Comlink</a> ·
   <a href="https://nexum.fyi/">Nexum</a> ·
   <a href="https://fari.fyi/">Fari</a> ·
   <a href="https://nectere.fyi/">Nectere</a> ·
   <a href="https://catena.fyi/engineering.html">Engineering</a>
 </p>
+
+> **We can run in Paris or Frankfurt.** *We can run in Frankfurt or Dublin.* **Frankfurt, then.** *One change. Our data has to stay in Dublin.* **Then we have no region in common.** Swap the speakers and the intersection stays identical; change a clause, and yesterday's signatures no longer apply.
 
 > Experimental standalone first milestone of `github.com/WillBeebe/pactum` — a deterministic, offline two-party policy negotiation and cryptographic approval-binding engine for agent collaborations.
 

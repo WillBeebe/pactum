@@ -1,0 +1,782 @@
+/* Catena 1.0 bespoke world stylesheet — 13 Pactum (The two plates) */
+/* Signature polarity: light. Zero external fonts, zero imports. */
+
+[data-world="pactum"] {
+  --cid-bg: #f1e9da;
+  --cid-surface: #faf5eb;
+  --cid-surface-alt: #e6dcc8;
+  --cid-ink: #1a171c;
+  --cid-ink-muted: #4d454f;
+  --cid-accent: #1958b7;
+  --cid-accent-2: #e24e39;
+  --cid-accent-ink: #ffffff;
+  --cid-link: #164da1;
+  --cid-highlight: #2b183f;
+  --cid-border: #c9bda8;
+  --cid-border-strong: #2b183f;
+  --bg: #f1e9da;
+  --bg-canvas: #f1e9da;
+  --bg-panel: #faf5eb;
+  --bg-card: #faf5eb;
+  --bg-sec: #e6dcc8;
+  --surface: #faf5eb;
+  --paper: #f1e9da;
+  --fg: #1a171c;
+  --fg-dim: #4d454f;
+  --fg-mute: #4d454f;
+  --ink: #1a171c;
+  --ink-dim: #4d454f;
+  --ink-mute: #4d454f;
+  --accent: #1958b7;
+  --second: #e24e39;
+  --line: #c9bda8;
+  --line-hi: #2b183f;
+  --border: #c9bda8;
+  --cid-font-display: Georgia, 'Times New Roman', serif;
+  --cid-font-body: 'Adwaita Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, Helvetica, sans-serif;
+  --cid-font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Courier New', monospace;
+  --cid-display-weight: 700;
+  --cid-display-style: normal;
+  --cid-display-tracking: -0.03em;
+  background-color: var(--cid-bg);
+  color: var(--cid-ink);
+  font-family: var(--cid-font-body);
+  min-height: 100%;
+}
+
+[data-world="pactum"][data-theme="dark"]:not([data-world-mode="native"]),
+:where(:root[data-theme="dark"][data-cid-user-theme="true"]) [data-world="pactum"]:not([data-world-mode="native"]),
+[data-world="pactum"][data-world-mode="alt"] {
+  --cid-bg: #181320;
+  --cid-surface: #221a2e;
+  --cid-surface-alt: #2b203a;
+  --cid-ink: #f1e9da;
+  --cid-ink-muted: #c5bad1;
+  --cid-accent: #6aa0ff;
+  --cid-accent-2: #ff7a66;
+  --cid-accent-ink: #181320;
+  --cid-link: #7db0ff;
+  --cid-highlight: #d2bfff;
+  --cid-border: #443659;
+  --cid-border-strong: #d2bfff;
+  --bg: #181320;
+  --bg-canvas: #181320;
+  --bg-panel: #221a2e;
+  --bg-card: #221a2e;
+  --bg-sec: #2b203a;
+  --surface: #221a2e;
+  --paper: #181320;
+  --fg: #f1e9da;
+  --fg-dim: #c5bad1;
+  --fg-mute: #c5bad1;
+  --ink: #f1e9da;
+  --ink-dim: #c5bad1;
+  --ink-mute: #c5bad1;
+  --accent: #6aa0ff;
+  --second: #ff7a66;
+  --line: #443659;
+  --line-hi: #d2bfff;
+  --border: #443659;
+}
+
+[data-world="pactum"][data-world-mode="native"] {
+  --cid-bg: #f1e9da;
+  --cid-surface: #faf5eb;
+  --cid-surface-alt: #e6dcc8;
+  --cid-ink: #1a171c;
+  --cid-ink-muted: #4d454f;
+  --cid-accent: #1958b7;
+  --cid-accent-2: #e24e39;
+  --cid-accent-ink: #ffffff;
+  --cid-link: #164da1;
+  --cid-highlight: #2b183f;
+  --cid-border: #c9bda8;
+  --cid-border-strong: #2b183f;
+  --bg: #f1e9da;
+  --bg-canvas: #f1e9da;
+  --bg-panel: #faf5eb;
+  --bg-card: #faf5eb;
+  --bg-sec: #e6dcc8;
+  --surface: #faf5eb;
+  --paper: #f1e9da;
+  --fg: #1a171c;
+  --fg-dim: #4d454f;
+  --fg-mute: #4d454f;
+  --ink: #1a171c;
+  --ink-dim: #4d454f;
+  --ink-mute: #4d454f;
+  --accent: #1958b7;
+  --second: #e24e39;
+  --line: #c9bda8;
+  --line-hi: #2b183f;
+  --border: #c9bda8;
+}
+
+[data-world="pactum"][data-world-mode="alt"] {
+  --cid-bg: #181320;
+  --cid-surface: #221a2e;
+  --cid-surface-alt: #2b203a;
+  --cid-ink: #f1e9da;
+  --cid-ink-muted: #c5bad1;
+  --cid-accent: #6aa0ff;
+  --cid-accent-2: #ff7a66;
+  --cid-accent-ink: #181320;
+  --cid-link: #7db0ff;
+  --cid-highlight: #d2bfff;
+  --cid-border: #443659;
+  --cid-border-strong: #d2bfff;
+  --bg: #181320;
+  --bg-canvas: #181320;
+  --bg-panel: #221a2e;
+  --bg-card: #221a2e;
+  --bg-sec: #2b203a;
+  --surface: #221a2e;
+  --paper: #181320;
+  --fg: #f1e9da;
+  --fg-dim: #c5bad1;
+  --fg-mute: #c5bad1;
+  --ink: #f1e9da;
+  --ink-dim: #c5bad1;
+  --ink-mute: #c5bad1;
+  --accent: #6aa0ff;
+  --second: #ff7a66;
+  --line: #443659;
+  --line-hi: #d2bfff;
+  --border: #443659;
+}
+
+[data-world="pactum"] h1,
+[data-world="pactum"] h2,
+[data-world="pactum"] .cid-title {
+  font-family: var(--cid-font-display);
+  font-weight: var(--cid-display-weight);
+  font-style: var(--cid-display-style);
+  letter-spacing: var(--cid-display-tracking);
+  color: var(--cid-ink);
+}
+
+[data-world="pactum"] code,
+[data-world="pactum"] pre,
+[data-world="pactum"] .mono,
+[data-world="pactum"] .cid-mono {
+  font-family: var(--cid-font-mono);
+}
+
+[data-world="pactum"] a {
+  color: var(--cid-link);
+}
+
+[data-world="pactum"] a:focus-visible,
+[data-world="pactum"] button:focus-visible,
+[data-world="pactum"] input:focus-visible,
+[data-world="pactum"] select:focus-visible {
+  outline: 3px solid var(--cid-highlight);
+  outline-offset: 3px;
+}
+
+[data-world="pactum"] .cid-hero {
+  background: var(--cid-bg);
+  color: var(--cid-ink);
+  padding: clamp(24px, 3.8vw, 52px) clamp(16px, 3vw, 40px);
+  border-bottom: 1px solid var(--cid-border);
+}
+
+[data-world="pactum"] .cid-hero-in {
+  max-width: 1280px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.25fr);
+  gap: clamp(20px, 3.2vw, 48px);
+  align-items: start;
+}
+
+[data-world="pactum"] .cid-eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  font-family: var(--cid-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cid-ink-muted);
+}
+
+[data-world="pactum"] .cid-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--cid-border-strong);
+  background: var(--cid-surface-alt);
+  color: var(--cid-ink);
+  font-weight: 700;
+}
+
+[data-world="pactum"] .cid-title {
+  margin: 0 0 14px;
+  font-size: clamp(30px, 4.2vw, 56px);
+  line-height: 1.04;
+}
+
+[data-world="pactum"] .cid-headline {
+  margin: 0 0 14px;
+  font-family: var(--cid-font-display);
+  font-size: clamp(19px, 2vw, 25px);
+  line-height: 1.28;
+  color: var(--cid-ink);
+}
+
+[data-world="pactum"] .cid-lead {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 18px;
+  max-width: 58ch;
+  font-size: 15.5px;
+  line-height: 1.58;
+  color: var(--cid-ink-muted);
+}
+
+[data-world="pactum"] .cid-lead p {
+  margin: 0;
+}
+
+[data-world="pactum"] .cid-turn {
+  margin: 0 0 18px;
+  padding: 12px 15px;
+  border-left: 3px solid var(--cid-accent);
+  background: var(--cid-surface);
+  color: var(--cid-ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+[data-world="pactum"] .cid-stage-card {
+  background: var(--cid-surface);
+  border: 1px solid var(--cid-border);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+[data-world="pactum"] .cid-stage-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+[data-world="pactum"] .cid-stage-head h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+[data-world="pactum"] .cid-stage-help {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  line-height: 1.48;
+  color: var(--cid-ink-muted);
+}
+
+[data-world="pactum"] .cid-stage {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 8px;
+  border: 1px solid var(--cid-border);
+  user-select: none;
+  touch-action: pan-y;
+  cursor: pointer;
+}
+
+[data-world="pactum"] .cid-stage.cid-drag {
+  cursor: ew-resize;
+}
+
+[data-world="pactum"] .cid-stage.cid-hold {
+  touch-action: none;
+}
+
+[data-world="pactum"] .cid-stage svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 5 / 3;
+}
+
+[data-world="pactum"] .cid-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+[data-world="pactum"] .cid-btn {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 15px;
+  border: 1.5px solid var(--cid-border-strong);
+  border-radius: 7px;
+  background: var(--cid-surface-alt);
+  color: var(--cid-ink);
+  font-family: var(--cid-font-body);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+[data-world="pactum"] .cid-btn:hover {
+  border-color: var(--cid-accent);
+  background: var(--cid-bg);
+}
+
+[data-world="pactum"] .cid-btn[aria-pressed="true"],
+[data-world="pactum"] .cid-btn.cid-btn-strong {
+  background: var(--cid-accent);
+  color: var(--cid-accent-ink);
+  border-color: var(--cid-accent);
+}
+
+[data-world="pactum"] .cid-btn-reset {
+  margin-left: auto;
+  border-style: dashed;
+  background: transparent;
+}
+
+[data-world="pactum"] .cid-slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--cid-ink);
+}
+
+[data-world="pactum"] .cid-slider input {
+  flex: 1;
+  min-width: 100px;
+  height: 44px;
+  accent-color: var(--cid-accent);
+  cursor: ew-resize;
+}
+
+[data-world="pactum"] .cid-slider output {
+  font-family: var(--cid-font-mono);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--cid-link);
+  white-space: nowrap;
+}
+
+[data-world="pactum"] .cid-reply {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--cid-surface-alt);
+  border: 1px solid var(--cid-border);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--cid-ink);
+}
+
+[data-world="pactum"] .cid-disclosure {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--cid-ink-muted);
+}
+
+[data-world="pactum"] .cid-device-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--cid-border);
+}
+
+[data-world="pactum"] .cid-device-mark svg {
+  display: block;
+  width: 68px;
+  height: auto;
+}
+
+[data-world="pactum"] .cid-device-meta {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--cid-ink-muted);
+}
+
+[data-world="pactum"] .cid-device-meta strong {
+  color: var(--cid-ink);
+}
+
+[data-world="pactum"] .cid-noscript {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px dashed var(--cid-border-strong);
+  border-radius: 8px;
+  background: var(--cid-surface-alt);
+  color: var(--cid-ink);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+/* Harmonize host site sections inside [data-world] without overriding .bp-sheet blueprints */
+[data-world="pactum"] .card,
+[data-world="pactum"] .panel,
+[data-world="pactum"] .box,
+[data-world="pactum"] pre {
+  background-color: var(--cid-surface);
+  border-color: var(--cid-border);
+  color: var(--cid-ink);
+}
+
+[data-world="pactum"] .cid-hero {
+  border-top: 5px solid var(--cid-accent);
+  border-bottom: 5px solid var(--cid-accent-2);
+}
+[data-world="pactum"] .cid-stage-card {
+  border: 2px solid var(--cid-border-strong);
+  border-radius: 4px;
+}
+
+@media (max-width: 960px) {
+  [data-world="pactum"] .cid-hero-in {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-world="pactum"] *,
+  [data-world="pactum"] *::before,
+  [data-world="pactum"] *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Host-site world harmonization — Pactum (The two plates) */
+html,
+body {
+  background-color: #f1e9da;
+  color: #1a171c;
+}
+
+html[data-theme="dark"][data-cid-user-theme="true"],
+html[data-theme="dark"][data-cid-user-theme="true"] body {
+  background-color: #181320;
+  color: #f1e9da;
+}
+
+.site[data-world="pactum"],
+.site[data-world="pactum"][data-page="guide"] {
+  color-scheme: light;
+  --bg: var(--cid-bg);
+  --raised: var(--cid-surface);
+  --layer: var(--cid-surface-alt);
+  --line: var(--cid-border);
+  --ink: var(--cid-ink);
+  --dim: var(--cid-ink-muted);
+  --accent: var(--cid-accent);
+  --second: var(--cid-accent-2);
+  --mint: #166552;
+  --warm: #b93622;
+  --opposite: var(--cid-accent-ink);
+  --mono: var(--cid-font-mono);
+  background-color: var(--cid-bg);
+  color: var(--cid-ink);
+  font-family: var(--cid-font-body);
+}
+
+:where(:root[data-theme="dark"][data-cid-user-theme="true"]) .site[data-world="pactum"]:not([data-world-mode="native"]),
+.site[data-world="pactum"][data-world-mode="alt"],
+:where(:root[data-theme="dark"][data-cid-user-theme="true"]) .site[data-world="pactum"][data-page="guide"]:not([data-world-mode="native"]),
+.site[data-world="pactum"][data-page="guide"][data-world-mode="alt"] {
+  color-scheme: dark;
+  --mint: #6fd9b8;
+  --warm: #ff8e7a;
+}
+
+/* Thin Nocturne ecosystem rail ("the way home") */
+.site[data-world="pactum"] .rail {
+  background: #0c0b16;
+  color: #c7c4dc;
+  border-bottom: 1px solid #28263f;
+}
+
+.site[data-world="pactum"] .rail a {
+  color: #c7c4dc;
+}
+
+.site[data-world="pactum"] .rail a:first-child {
+  color: #f4f3fa;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.site[data-world="pactum"] .rail a:hover {
+  color: #ff9c8a;
+}
+
+.site[data-world="pactum"] .rail .engineering {
+  color: #88b8ff;
+}
+
+.site[data-world="pactum"] .cid-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 5px;
+  border: 1px solid #48456c;
+  background: #19172b;
+  color: #f4f3fa;
+  font-family: var(--cid-font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.site[data-world="pactum"] .cid-theme-toggle:hover {
+  border-color: #88b8ff;
+  color: #88b8ff;
+}
+
+/* Sticky letterpress header */
+.site[data-world="pactum"] header {
+  background: var(--cid-surface);
+  border-bottom: 2px solid var(--cid-border-strong);
+}
+
+.site[data-world="pactum"] .brand {
+  font-family: var(--cid-font-display);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-size: 24px;
+  color: var(--cid-ink);
+}
+
+.site[data-world="pactum"] .brand img {
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  display: block;
+  flex: none;
+}
+
+.site[data-world="pactum"] .primary a {
+  color: var(--cid-ink-muted);
+  font-family: var(--cid-font-display);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.site[data-world="pactum"] .primary a:is([aria-current], :hover) {
+  color: var(--cid-accent);
+  border-color: var(--cid-accent-2);
+}
+
+.site[data-world="pactum"] .action,
+.site[data-world="pactum"] .small {
+  background: var(--cid-accent);
+  color: var(--cid-accent-ink);
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.site[data-world="pactum"] .action:hover,
+.site[data-world="pactum"] .small:hover {
+  color: var(--cid-accent-ink);
+  text-decoration: none;
+}
+
+.site[data-world="pactum"] .skip,
+.site[data-world="pactum"] .hub,
+.site[data-world="pactum"] .timeline a,
+.site[data-world="pactum"] .chapters a {
+  color: var(--cid-ink);
+}
+
+.site[data-world="pactum"] .timeline a[aria-current],
+.site[data-world="pactum"] .timeline a:hover,
+.site[data-world="pactum"] .chapters a[aria-current],
+.site[data-world="pactum"] .chapters a:hover {
+  color: var(--cid-accent);
+}
+
+.site[data-world="pactum"] .cid-btn.cid-btn-strong:hover,
+.site[data-world="pactum"] .cid-btn[aria-pressed="true"]:hover {
+  background: var(--cid-accent);
+  color: var(--cid-accent-ink);
+  filter: brightness(1.06);
+}
+
+/* Bespoke two-plate letterpress hero */
+.site[data-world="pactum"] .cid-hero {
+  background: var(--cid-surface);
+  border-top: 5px solid var(--cid-accent);
+  border-bottom: 5px solid var(--cid-accent-2);
+  border-left: 1px solid var(--cid-border);
+  border-right: 1px solid var(--cid-border);
+  border-radius: 2px;
+  padding: clamp(22px, 3vw, 36px);
+  margin-bottom: clamp(26px, 3.6vw, 42px);
+}
+
+.site[data-world="pactum"] .cid-hero-in {
+  max-width: none;
+  grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.24fr);
+}
+
+.site[data-world="pactum"] .cid-turn {
+  border-left: 3px solid var(--cid-accent-2);
+  background: var(--cid-surface-alt);
+}
+
+.site[data-world="pactum"] .cid-section-divider {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 18px;
+}
+
+.site[data-world="pactum"] .cid-section-divider::before {
+  content: "";
+  flex: 1;
+  height: 2px;
+  background: var(--cid-accent);
+}
+
+.site[data-world="pactum"] .cid-section-divider::after {
+  content: "";
+  flex: 1;
+  height: 2px;
+  background: var(--cid-accent-2);
+}
+
+.site[data-world="pactum"] .cid-section-divider .cid-device-mark svg {
+  width: 52px;
+}
+
+.site[data-world="pactum"] .cid-subhead {
+  font-family: var(--cid-font-display);
+  font-size: clamp(26px, 3.4vw, 40px);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  color: var(--cid-ink);
+}
+
+/* Letterpress panels, negotiation map, inspector, guide, and footer */
+.site[data-world="pactum"] .panel {
+  border: 1.5px solid var(--cid-border-strong);
+  border-radius: 4px;
+  box-shadow: 4px 4px 0 color-mix(in srgb, var(--cid-highlight) 14%, transparent);
+}
+
+.site[data-world="pactum"] .map {
+  background-color: var(--cid-surface-alt);
+  background-image:
+    radial-gradient(ellipse at 35% 50%, color-mix(in srgb, var(--cid-accent) 11%, transparent), transparent 60%),
+    radial-gradient(ellipse at 65% 50%, color-mix(in srgb, var(--cid-accent-2) 11%, transparent), transparent 60%),
+    radial-gradient(color-mix(in srgb, var(--cid-highlight) 16%, transparent) 0.85px, transparent 1px);
+  background-size: auto, auto, 18px 18px;
+}
+
+.site[data-world="pactum"] .checks a,
+.site[data-world="pactum"] .emblem {
+  background: var(--cid-surface);
+  color: var(--cid-ink);
+}
+
+.site[data-world="pactum"] .emblem {
+  color: var(--tone, var(--cid-accent));
+}
+
+.site[data-world="pactum"] .checks a {
+  border-radius: 4px;
+}
+
+.site[data-world="pactum"] .artifact,
+.site[data-world="pactum"] .commands {
+  background: var(--cid-surface-alt);
+  border-color: var(--cid-border);
+  border-radius: 4px;
+}
+
+.site[data-world="pactum"] textarea {
+  background: var(--cid-surface);
+  border-color: var(--cid-border);
+  color: var(--cid-ink);
+}
+
+.site[data-world="pactum"] .chapters-body article {
+  background: var(--cid-surface);
+  border: 1px solid var(--cid-border);
+  border-radius: 4px;
+}
+
+.site[data-world="pactum"] .features h3 {
+  font-family: var(--cid-font-display);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--cid-ink);
+}
+
+.site[data-world="pactum"][data-page="guide"] .brand {
+  font-family: var(--cid-font-display);
+  font-size: 24px;
+}
+
+.site[data-world="pactum"][data-page="guide"] .action {
+  border-radius: 4px;
+}
+
+.site[data-world="pactum"] footer {
+  border-top: 2px solid var(--cid-border-strong);
+}
+
+.site[data-world="pactum"] footer a {
+  color: var(--cid-ink-muted);
+}
+
+.site[data-world="pactum"] footer a:hover {
+  color: var(--cid-accent);
+}
+
+@media (max-width: 960px) {
+  .site[data-world="pactum"] .cid-hero-in {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 740px), (pointer: coarse) {
+  .site[data-world="pactum"] .cid-theme-toggle {
+    min-height: 44px;
+    padding: 0 14px;
+  }
+}
+
+@media (max-width: 550px) {
+  .site[data-world="pactum"] .cid-hero {
+    padding: 16px 14px;
+  }
+  .site[data-world="pactum"] .cid-stage-card {
+    padding: 12px;
+  }
+  .site[data-world="pactum"] .brand img {
+    width: 28px;
+    height: 28px;
+  }
+}

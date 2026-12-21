@@ -1,31 +1,33 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#080b13" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#f4f6fa" media="(prefers-color-scheme: light)">
-<title>Pactum — Find the terms both sides allow</title>
-<meta name="description" content="Intersect two policies, report every conflict by field and bind both approvals to one revision.">
+<meta name="theme-color" content="#f1e9da" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#181320" media="(prefers-color-scheme: dark)">
+<title>Pactum — The two plates · Find the terms both sides allow</title>
+<meta name="description" content="We can run in Paris or Frankfurt. — Frankfurt, then. Pactum intersects two policies, names every conflict by field, and binds both approvals to one revision.">
 <link rel="canonical" href="https://pactum.fyi/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://pactum.fyi/">
-<meta property="og:title" content="Pactum — Find the terms both sides allow">
-<meta property="og:description" content="Intersect two policies, report every conflict by field and bind both approvals to one revision.">
+<meta property="og:title" content="Pactum — The two plates · Find the terms both sides allow">
+<meta property="og:description" content="We can run in Paris or Frankfurt. — Frankfurt, then. Pactum intersects two policies, names every conflict by field, and binds both approvals to one revision.">
 <meta property="og:image" content="https://pactum.fyi/favicon.png">
 <meta name="twitter:card" content="summary">
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="icon" type="image/png" href="./favicon.png" sizes="128x128">
 <link rel="icon" href="./favicon.ico" sizes="any">
 <link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./identity.css">
 <script src="./site.js" defer></script>
+<script src="./identity.js" defer></script>
 </head>
 <body>
-<div class="site" data-page="lead" data-name="Pactum" data-default="agreement" style="--accent-l:#b0264a;--accent-d:#ff9db0;--second-l:#0a7362;--second-d:#59d7b3">
+<div class="site" data-world="pactum" data-page="lead" data-name="Pactum" data-default="agreement">
 <a href="#main" class="skip">Skip to content</a>
-<div class="rail"><nav class="wrap network" aria-label="Ecosystem">
-  <a href="https://catena.fyi/">Catena</a>
+<div class="rail"><nav class="wrap network" aria-label="Catena ecosystem">
+  <a href="https://catena.fyi/">Catena 1.0</a>
   <a href="https://comlink.fyi/">Comlink</a>
   <a href="https://nexum.fyi/">Nexum</a>
   <a href="https://fari.fyi/">Fari</a>
@@ -33,10 +35,11 @@
   <a class="engineering" href="https://catena.fyi/engineering.html">Engineering</a>
   <a href="https://catena.fyi/#collection">Collection</a>
   <a href="https://github.com/WillBeebe/pactum" target="_blank" rel="noopener">GitHub ↗</a>
+  <button type="button" class="cid-theme-toggle" data-eco-theme-toggle data-cid-standalone-toggle aria-pressed="false">Dark mode</button>
 </nav></div>
 <header><div class="wrap top">
 <a class="brand" href="#terms" aria-label="Pactum home">
-<svg aria-hidden="true" width="34" height="34" viewBox="0 0 36 36" fill="none" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round"><path class="mk-a" d="M16 8H8v20h8"/><path class="mk-b" d="M20 8h8v20h-8"/><path class="mk-a" d="M13 18h10"/></svg>pactum</a>
+<img src="./logo.svg" alt="" width="34" height="34">Pactum</a>
 <nav class="primary" aria-label="Pactum">
   <a href="#terms">Terms</a><a href="#inspector">Inspector</a><a href="#guide">Guide</a>
 </nav>
@@ -90,8 +93,39 @@ Pactum computes policy intersections and verifies approvals. It never executes t
 <noscript><p>Read the walkthrough below or <a href="./agents.md">open the setup brief</a>. The interactive checks need JavaScript.</p></noscript>
 <main id="main" tabindex="-1">
 <section class="view" id="terms" aria-label="Terms">
+  <div class="cid-hero" id="cid-pactum-hero">
+    <div class="cid-hero-in">
+      <div>
+        <div class="cid-eyebrow">
+          <span class="cid-pill">13 · CATENA 1.0 · 0 DEPS</span>
+          <span>pac·tum · pact · The two plates</span>
+        </div>
+        <h1 class="cid-title" id="cid-pactum-title" tabindex="-1">Pactum</h1>
+        <p class="cid-headline">We can run in Paris or Frankfurt. — Frankfurt, then.</p>
+        <div class="cid-lead">
+          <p>One change. Our data has to stay in Dublin. Then we have no region in common.</p>
+          <p>Pactum finds the terms both policies permit, names every conflict, and binds both signatures to the same revision.</p>
+        </div>
+        <p class="cid-turn">Swap the speakers and the intersection stays identical. Change a clause, and yesterday's signatures no longer apply.</p>
+        <div class="cid-device-row">
+          <span class="cid-device-mark" data-cid-device="pactum" aria-hidden="true"><noscript><img src="./device-light.svg" width="68" height="40" alt=""></noscript></span>
+          <div class="cid-device-meta"><strong>Common brackets</strong> · Terms divider · Go 1.26 zero-dependency policy intersection</div>
+        </div>
+      </div>
+      <div class="cid-stage-card">
+        <div class="cid-stage-head">
+          <h2>Withdraw a term</h2>
+          <span class="cid-mono">A ∩ B = FRANKFURT</span>
+        </div>
+        <p class="cid-stage-help">Each side can withdraw Frankfurt. Neither side can re-create the overlap on its own. A new revision would need both approvals.</p>
+        <div id="cid-pactum-mount" data-cid-mount="pactum"></div>
+        <noscript><div class="cid-noscript"><strong>Pactum — The two plates:</strong> Withdraw a term. Each side can withdraw Frankfurt. Neither side can re-create the overlap on its own. A new revision would need both approvals. Swap the speakers and the intersection stays identical. Change a clause, and yesterday&#x27;s signatures no longer apply.</div></noscript>
+      </div>
+    </div>
+  </div>
+  <div class="cid-section-divider" aria-hidden="true"><span class="cid-device-mark" data-cid-device="pactum"></span></div>
   <div class="eyebrow lead">Go library &amp; CLI &nbsp; / &nbsp; Experiment</div>
-  <h1 tabindex="-1">Find the terms both sides allow.</h1>
+  <h2 class="cid-subhead">Find the terms both sides allow.</h2>
   <p class="deck">Pactum intersects two policies, reports every conflict by field and binds both approvals to one revision. Follow two example policies from negotiation to a signed agreement.</p>
   <div class="panel">
     <div class="bar between">
