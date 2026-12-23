@@ -3,9 +3,9 @@ package pactum
 import (
 	"errors"
 	"fmt"
-	"sort"
-	"strings"
-	"time"
+
+	"github.com/WillBeebe/pactum/internal/fariagreement"
+	"github.com/WillBeebe/pactum/internal/farinegotiate"
 )
 
 // ErrSameParty is returned when both input policies belong to the same party_id.
@@ -66,7 +66,6 @@ type AgreedReview struct {
 
 // Proposal is an unsigned, canonically digested set of mutually feasible terms
 // bound to a revision number and optional predecessor agreement digest.
-// Neither party's resources or tools are executed by producing a Proposal.
 type Proposal struct {
 	Schema            string `json:"schema"`
 	Revision          int    `json:"revision"`
@@ -85,17 +84,13 @@ type NegotiationResult struct {
 }
 
 // Negotiate computes deterministic, commutative mutually feasible terms for an
-// initial (revision 1) two-party agreement. Both policies are strictly validated
-// before intersection. Negotiate(a, b) and Negotiate(b, a) always yield
-// identical proposals, digests, and conflicts.
+// initial (revision 1) two-party agreement.
 func Negotiate(a, b Policy) (NegotiationResult, error) {
 	return negotiateWithContext(a, b, 1, "")
 }
 
-// NegotiateAmendment computes deterministic mutually feasible terms for an
-// amended agreement bound to a predecessor Agreement's exact AgreementDigest
-// and incremented revision number. It checks predecessor integrity and verifies
-// that the same two parties are negotiating.
+// NegotiateAmendment validates predecessor structure and party continuity, then negotiates
+// revision = predecessor.Revision + 1 bound to predecessor.AgreementDigest.
 func NegotiateAmendment(predecessor Agreement, a, b Policy) (NegotiationResult, error) {
 	if err := validatePredecessorStructure(predecessor); err != nil {
 		return NegotiationResult{}, err
@@ -104,9 +99,17 @@ func NegotiateAmendment(predecessor Agreement, a, b Policy) (NegotiationResult, 
 		return NegotiationResult{}, err
 	}
 	parties := sortedPair(a.PartyID, b.PartyID)
-	if !equalStringSlices(parties, predecessor.Terms.Parties) {
-		return NegotiationResult{}, fmt.Errorf("%w: predecessor has %v, policies have %v",
-			ErrPartyMismatch, predecessor.Terms.Parties, parties)
+	linkOut, err := fariagreement.TryCheckPredecessorLink(
+		int64(predecessor.Revision+1),
+		predecessor.AgreementDigest,
+		parties,
+		agreementToPredecessorInput(&predecessor),
+	)
+	if err != nil {
+		return NegotiationResult{}, fmt.Errorf("%w: %v", ErrInvalidAgreement, err)
+	}
+	if !linkOut.Ok {
+		return NegotiationResult{}, wrapAgreementOutcome(linkOut)
 	}
 	return negotiateWithContext(a, b, predecessor.Revision+1, predecessor.AgreementDigest)
 }
@@ -141,6 +144,80 @@ func validatePolicyPair(a, b Policy) error {
 	return nil
 }
 
+func policyToNegotiateInput(p Policy) farinegotiate.NegotiatePolicyInput {
+	return farinegotiate.NegotiatePolicyInput{
+		PartyId:       p.PartyID,
+		ToolsAllowed:  nonNilSlice(p.Tools.Allowed),
+		ToolsRequired: nonNilSlice(p.Tools.Required),
+		DataRegions:   nonNilSlice(p.DataRegions),
+		Currency:      *p.Budget.Currency,
+		MinCents:      *p.Budget.MinCents,
+		MaxCents:      *p.Budget.MaxCents,
+		Earliest:      *p.CompletionWindow.Earliest,
+		Latest:        *p.CompletionWindow.Latest,
+		MinDurSec:     *p.CompletionWindow.MinDurationSeconds,
+		MaxDurSec:     *p.CompletionWindow.MaxDurationSeconds,
+		MinRev:        int64(*p.Review.MinReviewers),
+		MaxRev:        int64(*p.Review.MaxReviewers),
+		ReqIndep:      *p.Review.RequireIndependentWitness,
+		ReqHuman:      *p.Review.RequireHumanApproval,
+		AllowedModes:  nonNilSlice(p.Review.AllowedModes),
+		RequiredModes: nonNilSlice(p.Review.RequiredModes),
+	}
+}
+
+func termsRecordToGo(r farinegotiate.TermsRecord) Terms {
+	return Terms{
+		Parties: nonNilSlice(r.Parties),
+		Tools: AgreedTools{
+			Allowed:  nonNilSlice(r.ToolsAllowed),
+			Required: nonNilSlice(r.ToolsRequired),
+		},
+		DataRegions: nonNilSlice(r.DataRegions),
+		Budget: AgreedBudget{
+			Currency: r.Currency,
+			MinCents: r.MinCents,
+			MaxCents: r.MaxCents,
+		},
+		CompletionWindow: AgreedWindow{
+			Earliest:           r.Earliest,
+			Latest:             r.Latest,
+			MinDurationSeconds: r.MinDurSec,
+			MaxDurationSeconds: r.MaxDurSec,
+		},
+		Review: AgreedReview{
+			MinReviewers:              int(r.MinRev),
+			MaxReviewers:              int(r.MaxRev),
+			RequireIndependentWitness: r.ReqIndep,
+			RequireHumanApproval:      r.ReqHuman,
+			AllowedModes:              nonNilSlice(r.AllowedModes),
+			RequiredModes:             nonNilSlice(r.RequiredModes),
+		},
+	}
+}
+
+func termsToRecord(t Terms) farinegotiate.TermsRecord {
+	return farinegotiate.TermsRecord{
+		Parties:       nonNilSlice(t.Parties),
+		ToolsAllowed:  nonNilSlice(t.Tools.Allowed),
+		ToolsRequired: nonNilSlice(t.Tools.Required),
+		DataRegions:   nonNilSlice(t.DataRegions),
+		Currency:      t.Budget.Currency,
+		MinCents:      t.Budget.MinCents,
+		MaxCents:      t.Budget.MaxCents,
+		Earliest:      t.CompletionWindow.Earliest,
+		Latest:        t.CompletionWindow.Latest,
+		MinDurSec:     t.CompletionWindow.MinDurationSeconds,
+		MaxDurSec:     t.CompletionWindow.MaxDurationSeconds,
+		MinRev:        int64(t.Review.MinReviewers),
+		MaxRev:        int64(t.Review.MaxReviewers),
+		ReqIndep:      t.Review.RequireIndependentWitness,
+		ReqHuman:      t.Review.RequireHumanApproval,
+		AllowedModes:  nonNilSlice(t.Review.AllowedModes),
+		RequiredModes: nonNilSlice(t.Review.RequiredModes),
+	}
+}
+
 func negotiateWithContext(a, b Policy, revision int, predecessorDigest string) (NegotiationResult, error) {
 	if err := validatePolicyPair(a, b); err != nil {
 		return NegotiationResult{}, err
@@ -155,257 +232,55 @@ func negotiateWithContext(a, b Policy, revision int, predecessorDigest string) (
 		return NegotiationResult{}, fmt.Errorf("revision %d requires a valid sha256 predecessor_digest", revision)
 	}
 
-	// Order inputs canonically by PartyID so every comparison and conflict
-	// message is structurally commutative.
-	if a.PartyID > b.PartyID {
-		a, b = b, a
+	out, err := farinegotiate.TryNegotiatePolicies(policyToNegotiateInput(a), policyToNegotiateInput(b))
+	if err != nil {
+		return NegotiationResult{}, err
 	}
-
-	var conflicts []Conflict
-	addConflict := func(field, code, msg string) {
-		conflicts = append(conflicts, Conflict{Field: field, Code: code, Message: msg})
+	if out.ErrKind == "same_party" {
+		return NegotiationResult{}, fmt.Errorf("%w: %s", ErrSameParty, out.ErrMsg)
 	}
-
-	// 1. Tools intersection & requirements satisfaction.
-	allowedTools := intersectSorted(a.Tools.Allowed, b.Tools.Allowed)
-	requiredTools := unionSorted(a.Tools.Required, b.Tools.Required)
-	if len(allowedTools) == 0 {
-		addConflict("tools.allowed", "empty_intersection",
-			fmt.Sprintf("no mutually allowed tools between %q and %q", a.PartyID, b.PartyID))
+	if out.ErrKind != "" {
+		return NegotiationResult{}, errors.New(out.ErrMsg)
 	}
-	allowedToolSet := toSet(allowedTools)
-	for _, req := range requiredTools {
-		if _, ok := allowedToolSet[req]; !ok {
-			disallowedBy := missingParties(req, a.PartyID, a.Tools.Allowed, b.PartyID, b.Tools.Allowed)
-			addConflict("tools.required", "unsatisfied_requirement",
-				fmt.Sprintf("required tool %q is not allowed by %s", req, strings.Join(disallowedBy, ", ")))
-		}
-	}
-
-	// 2. Allowable data regions intersection.
-	regions := intersectSorted(a.DataRegions, b.DataRegions)
-	if len(regions) == 0 {
-		addConflict("data_regions", "empty_intersection",
-			fmt.Sprintf("no overlapping allowable data regions between %q and %q", a.PartyID, b.PartyID))
-	}
-
-	// 3. Budget range intersection.
-	var agreedBudget AgreedBudget
-	if *a.Budget.Currency != *b.Budget.Currency {
-		addConflict("budget.currency", "currency_mismatch",
-			fmt.Sprintf("currency mismatch: %q requires %s while %q requires %s",
-				a.PartyID, *a.Budget.Currency, b.PartyID, *b.Budget.Currency))
-	} else {
-		minCents := maxInt64(*a.Budget.MinCents, *b.Budget.MinCents)
-		maxCents := minInt64(*a.Budget.MaxCents, *b.Budget.MaxCents)
-		if minCents > maxCents {
-			addConflict("budget", "empty_intersection",
-				fmt.Sprintf("disjoint %s budget ranges: %q [%d..%d] vs %q [%d..%d]",
-					*a.Budget.Currency,
-					a.PartyID, *a.Budget.MinCents, *a.Budget.MaxCents,
-					b.PartyID, *b.Budget.MinCents, *b.Budget.MaxCents))
-		} else {
-			agreedBudget = AgreedBudget{
-				Currency: *a.Budget.Currency,
-				MinCents: minCents,
-				MaxCents: maxCents,
+	if !out.Feasible || len(out.Conflicts) > 0 {
+		conflicts := make([]Conflict, len(out.Conflicts))
+		for i, c := range out.Conflicts {
+			conflicts[i] = Conflict{
+				Field:   c.Field,
+				Code:    c.Code,
+				Message: c.Message,
 			}
 		}
-	}
-
-	// 4. Completion window intersection.
-	earliestA, _ := parseStrictRFC3339(*a.CompletionWindow.Earliest)
-	latestA, _ := parseStrictRFC3339(*a.CompletionWindow.Latest)
-	earliestB, _ := parseStrictRFC3339(*b.CompletionWindow.Earliest)
-	latestB, _ := parseStrictRFC3339(*b.CompletionWindow.Latest)
-
-	earliest := maxTime(earliestA, earliestB)
-	latest := minTime(latestA, latestB)
-	minDur := maxInt64(*a.CompletionWindow.MinDurationSeconds, *b.CompletionWindow.MinDurationSeconds)
-	maxDur := minInt64(*a.CompletionWindow.MaxDurationSeconds, *b.CompletionWindow.MaxDurationSeconds)
-
-	windowFeasible := true
-	if !latest.After(earliest) {
-		windowFeasible = false
-		addConflict("completion_window", "empty_intersection",
-			fmt.Sprintf("no overlapping completion window between %q [%s..%s] and %q [%s..%s]",
-				a.PartyID, earliestA.Format(time.RFC3339Nano), latestA.Format(time.RFC3339Nano),
-				b.PartyID, earliestB.Format(time.RFC3339Nano), latestB.Format(time.RFC3339Nano)))
-	}
-	if minDur > maxDur {
-		windowFeasible = false
-		addConflict("completion_window.duration", "empty_intersection",
-			fmt.Sprintf("disjoint completion duration bounds: required min %ds exceeds allowed max %ds", minDur, maxDur))
-	}
-	var agreedWindow AgreedWindow
-	if windowFeasible {
-		spanSeconds := int64(latest.Sub(earliest) / time.Second)
-		if spanSeconds < minDur {
-			addConflict("completion_window", "insufficient_window_span",
-				fmt.Sprintf("overlapping window span (%ds) is shorter than agreed minimum duration (%ds)", spanSeconds, minDur))
-		} else {
-			clampedMax := minInt64(maxDur, spanSeconds)
-			agreedWindow = AgreedWindow{
-				Earliest:           earliest.UTC().Format(time.RFC3339Nano),
-				Latest:             latest.UTC().Format(time.RFC3339Nano),
-				MinDurationSeconds: minDur,
-				MaxDurationSeconds: clampedMax,
-			}
-		}
-	}
-
-	// 5. Review requirements intersection & lattice join.
-	reqIndependent := *a.Review.RequireIndependentWitness || *b.Review.RequireIndependentWitness
-	reqHuman := *a.Review.RequireHumanApproval || *b.Review.RequireHumanApproval
-	minReviewers := maxInt(*a.Review.MinReviewers, *b.Review.MinReviewers)
-	if (reqIndependent || reqHuman) && minReviewers < 1 {
-		minReviewers = 1
-	}
-	maxReviewers := minInt(*a.Review.MaxReviewers, *b.Review.MaxReviewers)
-	if minReviewers > maxReviewers {
-		addConflict("review.reviewers", "empty_intersection",
-			fmt.Sprintf("incompatible reviewer count bounds: effective min %d exceeds mutual max %d", minReviewers, maxReviewers))
-	}
-
-	allowedModes := intersectSorted(a.Review.AllowedModes, b.Review.AllowedModes)
-	requiredModes := unionSorted(a.Review.RequiredModes, b.Review.RequiredModes)
-	if len(allowedModes) == 0 {
-		addConflict("review.allowed_modes", "empty_intersection",
-			fmt.Sprintf("no mutually allowed review modes between %q and %q", a.PartyID, b.PartyID))
-	}
-	allowedModeSet := toSet(allowedModes)
-	for _, mode := range requiredModes {
-		if _, ok := allowedModeSet[mode]; !ok {
-			disallowedBy := missingParties(mode, a.PartyID, a.Review.AllowedModes, b.PartyID, b.Review.AllowedModes)
-			addConflict("review.required_modes", "unsatisfied_requirement",
-				fmt.Sprintf("required review mode %q is not allowed by %s", mode, strings.Join(disallowedBy, ", ")))
-		}
-	}
-
-	if len(conflicts) > 0 {
-		sort.Slice(conflicts, func(i, j int) bool {
-			if conflicts[i].Field != conflicts[j].Field {
-				return conflicts[i].Field < conflicts[j].Field
-			}
-			if conflicts[i].Code != conflicts[j].Code {
-				return conflicts[i].Code < conflicts[j].Code
-			}
-			return conflicts[i].Message < conflicts[j].Message
-		})
 		return NegotiationResult{
 			Feasible:  false,
 			Conflicts: conflicts,
 		}, nil
 	}
 
-	terms := Terms{
-		Parties: []string{a.PartyID, b.PartyID},
-		Tools: AgreedTools{
-			Allowed:  allowedTools,
-			Required: nonNilSlice(requiredTools),
-		},
-		DataRegions:      regions,
-		Budget:           agreedBudget,
-		CompletionWindow: agreedWindow,
-		Review: AgreedReview{
-			MinReviewers:              minReviewers,
-			MaxReviewers:              maxReviewers,
-			RequireIndependentWitness: reqIndependent,
-			RequireHumanApproval:      reqHuman,
-			AllowedModes:              allowedModes,
-			RequiredModes:             nonNilSlice(requiredModes),
-		},
-	}
-
-	proposal, err := buildProposal(revision, predecessorDigest, terms)
+	terms := termsRecordToGo(out.Terms)
+	prop, err := buildProposal(revision, predecessorDigest, terms)
 	if err != nil {
 		return NegotiationResult{}, err
 	}
 	return NegotiationResult{
 		Feasible: true,
-		Proposal: &proposal,
+		Proposal: &prop,
 	}, nil
 }
 
-// ValidateTerms verifies that a Terms structure is canonically sorted and
-// internally self-consistent.
+// ValidateTerms checks that an agreed Terms object satisfies all canonical structural
+// and ordering invariants.
 func ValidateTerms(t Terms) error {
-	if len(t.Parties) != 2 {
-		return fmt.Errorf("terms must name exactly 2 parties, got %d", len(t.Parties))
-	}
-	for _, party := range t.Parties {
-		if err := validateIdentifier(party); err != nil {
-			return fmt.Errorf("invalid party_id in terms: %w", err)
-		}
-	}
-	if t.Parties[0] >= t.Parties[1] {
-		return errors.New("terms.parties must contain two distinct party IDs in ascending lexicographical order")
-	}
-	if len(t.Tools.Allowed) == 0 {
-		return errors.New("terms.tools.allowed must not be empty")
-	}
-	if !isCanonicalSortedUnique(t.Tools.Allowed) {
-		return errors.New("terms.tools.allowed must be sorted and unique")
-	}
-	if t.Tools.Required == nil || !isCanonicalSortedUnique(t.Tools.Required) {
-		return errors.New("terms.tools.required must be non-nil, sorted, and unique")
-	}
-	allowedToolSet := toSet(t.Tools.Allowed)
-	for _, r := range t.Tools.Required {
-		if _, ok := allowedToolSet[r]; !ok {
-			return fmt.Errorf("terms.tools.required contains %q not in terms.tools.allowed", r)
-		}
-	}
-	if len(t.DataRegions) == 0 || !isCanonicalSortedUnique(t.DataRegions) {
-		return errors.New("terms.data_regions must be non-empty, sorted, and unique")
-	}
-	if err := validateCurrency(t.Budget.Currency); err != nil {
-		return fmt.Errorf("terms.budget.currency: %w", err)
-	}
-	if t.Budget.MinCents < 0 || t.Budget.MaxCents < t.Budget.MinCents {
-		return errors.New("terms.budget range is invalid")
-	}
-	earliest, err := parseStrictRFC3339(t.CompletionWindow.Earliest)
+	out, err := farinegotiate.TryValidateTermsRules(termsToRecord(t))
 	if err != nil {
-		return fmt.Errorf("terms.completion_window.earliest: %w", err)
+		return err
 	}
-	if t.CompletionWindow.Earliest != earliest.UTC().Format(time.RFC3339Nano) {
-		return fmt.Errorf("terms.completion_window.earliest %q must be canonical UTC RFC3339Nano (%q)",
-			t.CompletionWindow.Earliest, earliest.UTC().Format(time.RFC3339Nano))
+	if !out.Ok {
+		return errors.New(out.Message)
 	}
-	latest, err := parseStrictRFC3339(t.CompletionWindow.Latest)
-	if err != nil {
-		return fmt.Errorf("terms.completion_window.latest: %w", err)
-	}
-	if t.CompletionWindow.Latest != latest.UTC().Format(time.RFC3339Nano) {
-		return fmt.Errorf("terms.completion_window.latest %q must be canonical UTC RFC3339Nano (%q)",
-			t.CompletionWindow.Latest, latest.UTC().Format(time.RFC3339Nano))
-	}
-	if !latest.After(earliest) {
-		return errors.New("terms.completion_window.latest must be after earliest")
-	}
-	span := int64(latest.Sub(earliest) / time.Second)
-	if t.CompletionWindow.MinDurationSeconds <= 0 ||
-		t.CompletionWindow.MaxDurationSeconds < t.CompletionWindow.MinDurationSeconds ||
-		t.CompletionWindow.MaxDurationSeconds > span {
-		return errors.New("terms.completion_window duration bounds are inconsistent with window span")
-	}
-	if t.Review.MinReviewers < 0 || t.Review.MaxReviewers < t.Review.MinReviewers {
-		return errors.New("terms.review reviewer count bounds are invalid")
-	}
-	if (t.Review.RequireIndependentWitness || t.Review.RequireHumanApproval) && t.Review.MinReviewers < 1 {
-		return errors.New("terms.review requires at least 1 reviewer when independent witness or human approval is required")
-	}
-	if len(t.Review.AllowedModes) == 0 || !isCanonicalSortedUnique(t.Review.AllowedModes) {
-		return errors.New("terms.review.allowed_modes must be non-empty, sorted, and unique")
-	}
-	if t.Review.RequiredModes == nil || !isCanonicalSortedUnique(t.Review.RequiredModes) {
-		return errors.New("terms.review.required_modes must be non-nil, sorted, and unique")
-	}
-	allowedModeSet := toSet(t.Review.AllowedModes)
-	for _, m := range t.Review.RequiredModes {
-		if _, ok := allowedModeSet[m]; !ok {
-			return fmt.Errorf("terms.review.required_modes contains %q not in allowed_modes", m)
+	for i, p := range t.Parties {
+		if err := validateIdentifier(p, fmt.Sprintf("terms.parties[%d]", i)); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -452,67 +327,13 @@ func buildProposal(revision int, predecessorDigest string, terms Terms) (Proposa
 	}, nil
 }
 
-func intersectSorted(a, b []string) []string {
-	setB := toSet(b)
-	seen := make(map[string]struct{})
-	out := make([]string, 0)
-	for _, item := range a {
-		if _, inB := setB[item]; inB {
-			if _, dup := seen[item]; !dup {
-				seen[item] = struct{}{}
-				out = append(out, item)
-			}
-		}
-	}
-	sort.Strings(out)
-	return out
-}
-
-func unionSorted(a, b []string) []string {
-	seen := make(map[string]struct{}, len(a)+len(b))
-	out := make([]string, 0, len(a)+len(b))
-	for _, item := range a {
-		if _, dup := seen[item]; !dup {
-			seen[item] = struct{}{}
-			out = append(out, item)
-		}
-	}
-	for _, item := range b {
-		if _, dup := seen[item]; !dup {
-			seen[item] = struct{}{}
-			out = append(out, item)
-		}
-	}
-	sort.Strings(out)
-	return out
-}
-
-func toSet(items []string) map[string]struct{} {
-	s := make(map[string]struct{}, len(items))
-	for _, item := range items {
-		s[item] = struct{}{}
-	}
-	return s
-}
-
-func missingParties(item, partyA string, allowedA []string, partyB string, allowedB []string) []string {
-	setA := toSet(allowedA)
-	setB := toSet(allowedB)
-	var missing []string
-	if _, ok := setA[item]; !ok {
-		missing = append(missing, fmt.Sprintf("%q", partyA))
-	}
-	if _, ok := setB[item]; !ok {
-		missing = append(missing, fmt.Sprintf("%q", partyB))
-	}
-	return missing
-}
-
 func nonNilSlice(s []string) []string {
 	if s == nil {
 		return []string{}
 	}
-	return s
+	out := make([]string, len(s))
+	copy(out, s)
+	return out
 }
 
 func sortedPair(a, b string) []string {
@@ -520,70 +341,4 @@ func sortedPair(a, b string) []string {
 		return []string{a, b}
 	}
 	return []string{b, a}
-}
-
-func equalStringSlices(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
-}
-
-func isCanonicalSortedUnique(items []string) bool {
-	for i, s := range items {
-		if err := validateIdentifier(s); err != nil {
-			return false
-		}
-		if i > 0 && items[i-1] >= s {
-			return false
-		}
-	}
-	return true
-}
-
-func maxInt64(a, b int64) int64 {
-	if a > b {
-		return a
-	}
-	return b
-}
-
-func minInt64(a, b int64) int64 {
-	if a < b {
-		return a
-	}
-	return b
-}
-
-func maxInt(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
-}
-
-func minInt(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-
-func maxTime(a, b time.Time) time.Time {
-	if a.After(b) {
-		return a
-	}
-	return b
-}
-
-func minTime(a, b time.Time) time.Time {
-	if a.Before(b) {
-		return a
-	}
-	return b
 }

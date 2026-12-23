@@ -5,7 +5,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"strings"
+
+	"github.com/WillBeebe/pactum/internal/faripolicy"
 )
 
 const digestPrefix = "sha256:"
@@ -35,18 +36,6 @@ func CanonicalDigest(v any) (string, error) {
 
 // IsValidDigest reports whether s is a well-formed "sha256:<64-hex>" digest.
 func IsValidDigest(s string) bool {
-	if !strings.HasPrefix(s, digestPrefix) {
-		return false
-	}
-	raw := strings.TrimPrefix(s, digestPrefix)
-	if len(raw) != 64 {
-		return false
-	}
-	for i := 0; i < len(raw); i++ {
-		c := raw[i]
-		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
-			return false
-		}
-	}
-	return true
+	ok, err := faripolicy.TryIsValidDigest(s)
+	return err == nil && ok
 }

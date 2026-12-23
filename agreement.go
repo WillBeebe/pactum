@@ -8,7 +8,8 @@ import (
 	"fmt"
 	"os"
 	"sort"
-	"time"
+
+	"github.com/WillBeebe/pactum/internal/fariagreement"
 )
 
 const approvalSignDomain = "pactum.approval.v1"
@@ -73,15 +74,72 @@ type Agreement struct {
 
 // VerifyOptions configures optional predecessor/staleness checks during verification.
 type VerifyOptions struct {
-	// ExpectedPredecessor, when non-nil, requires the agreement to be a direct
-	// successor (revision == prev.Revision+1, predecessor_digest == prev.AgreementDigest,
-	// identical parties). Mismatches return ErrStaleAmendment.
 	ExpectedPredecessor *Agreement
+}
+
+func wrapAgreementOutcome(o fariagreement.AgreementOutcome) error {
+	switch o.ErrKind {
+	case "invalid_proposal":
+		return fmt.Errorf("%w: %s", ErrInvalidProposal, o.Message)
+	case "invalid_approval":
+		return fmt.Errorf("%w: %s", ErrInvalidApproval, o.Message)
+	case "stale_amendment":
+		return fmt.Errorf("%w: %s", ErrStaleAmendment, o.Message)
+	case "party_mismatch":
+		return fmt.Errorf("%w: %s", ErrPartyMismatch, o.Message)
+	case "untrusted_key":
+		return fmt.Errorf("%w: %s", ErrUntrustedKey, o.Message)
+	default:
+		return fmt.Errorf("%w: %s", ErrInvalidAgreement, o.Message)
+	}
+}
+
+func approvalToSummaryInput(a Approval) fariagreement.ApprovalSummaryInput {
+	approvedAtOK := true
+	if a.ApprovedAt != "" {
+		if _, err := parseStrictRFC3339(a.ApprovedAt, "approved_at"); err != nil {
+			approvedAtOK = false
+		}
+	}
+	return fariagreement.ApprovalSummaryInput{
+		Schema:            a.Schema,
+		PartyId:           a.PartyID,
+		Revision:          int64(a.Revision),
+		PredecessorDigest: a.PredecessorDigest,
+		TermsDigest:       a.TermsDigest,
+		ProposalDigest:    a.ProposalDigest,
+		ApprovedAt:        a.ApprovedAt,
+		ApprovedAtOk:      approvedAtOK,
+		PublicKey:         a.PublicKey,
+		Signature:         a.Signature,
+	}
+}
+
+func agreementToPredecessorInput(prev *Agreement) fariagreement.PredecessorInput {
+	if prev == nil {
+		return fariagreement.PredecessorInput{Present: false}
+	}
+	compAgDigest, err := computeAgreementDigest(*prev)
+	if err != nil {
+		compAgDigest = ""
+	}
+	return fariagreement.PredecessorInput{
+		Present:                 true,
+		Schema:                  prev.Schema,
+		Revision:                int64(prev.Revision),
+		PredecessorDigest:       prev.PredecessorDigest,
+		Parties:                 nonNilSlice(prev.Terms.Parties),
+		TermsDigest:             prev.TermsDigest,
+		ProposalDigest:          prev.ProposalDigest,
+		AgreementDigest:         prev.AgreementDigest,
+		ComputedAgreementDigest: compAgDigest,
+		ApprovalsLen:            int64(len(prev.Approvals)),
+	}
 }
 
 // GenerateKeypair creates a new random Ed25519 keypair for partyID.
 func GenerateKeypair(partyID string) (Keypair, error) {
-	if err := validateIdentifier(partyID); err != nil {
+	if err := validateIdentifier(partyID, "party_id"); err != nil {
 		return Keypair{}, fmt.Errorf("invalid party_id: %w", err)
 	}
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
@@ -99,7 +157,7 @@ func GenerateKeypair(partyID string) (Keypair, error) {
 // KeypairFromSeed deterministically derives an Ed25519 keypair from a 32-byte
 // seed. Intended for reproducible offline demos and unit tests.
 func KeypairFromSeed(partyID string, seed [ed25519.SeedSize]byte) (Keypair, error) {
-	if err := validateIdentifier(partyID); err != nil {
+	if err := validateIdentifier(partyID, "party_id"); err != nil {
 		return Keypair{}, fmt.Errorf("invalid party_id: %w", err)
 	}
 	priv := ed25519.NewKeyFromSeed(seed[:])
@@ -136,7 +194,7 @@ func decodeEd25519PrivateKey(k Keypair) (ed25519.PrivateKey, ed25519.PublicKey, 
 	if k.Schema != KeypairSchema {
 		return nil, nil, fmt.Errorf("invalid keypair schema %q, expected %q", k.Schema, KeypairSchema)
 	}
-	if err := validateIdentifier(k.PartyID); err != nil {
+	if err := validateIdentifier(k.PartyID, "party_id"); err != nil {
 		return nil, nil, fmt.Errorf("invalid keypair party_id: %w", err)
 	}
 	rawPriv, err := base64.StdEncoding.DecodeString(k.PrivateKey)
@@ -161,34 +219,36 @@ func decodeEd25519PrivateKey(k Keypair) (ed25519.PrivateKey, ed25519.PublicKey, 
 // ValidateProposal checks that a Proposal is structurally valid and that its
 // TermsDigest and ProposalDigest match its contents.
 func ValidateProposal(p Proposal) error {
-	if p.Schema != ProposalSchema {
-		return fmt.Errorf("%w: expected schema %q, got %q", ErrInvalidProposal, ProposalSchema, p.Schema)
-	}
-	if p.Revision < 1 {
-		return fmt.Errorf("%w: revision must be >= 1, got %d", ErrInvalidProposal, p.Revision)
-	}
-	if p.Revision == 1 && p.PredecessorDigest != "" {
-		return fmt.Errorf("%w: revision 1 must not specify predecessor_digest", ErrInvalidProposal)
-	}
-	if p.Revision > 1 && !IsValidDigest(p.PredecessorDigest) {
-		return fmt.Errorf("%w: revision %d requires valid sha256 predecessor_digest", ErrInvalidProposal, p.Revision)
-	}
+	termsErrStr := ""
 	if err := ValidateTerms(p.Terms); err != nil {
-		return fmt.Errorf("%w: %v", ErrInvalidProposal, err)
+		termsErrStr = err.Error()
 	}
-	wantTermsDigest, err := computeTermsDigest(p.Terms)
+	compTerms, err := computeTermsDigest(p.Terms)
+	if err != nil {
+		return fmt.Errorf("%w: compute terms digest: %v", ErrInvalidProposal, err)
+	}
+	compProp, err := computeProposalDigest(p.Revision, p.PredecessorDigest, p.Terms.Parties, compTerms)
+	if err != nil {
+		return fmt.Errorf("%w: compute proposal digest: %v", ErrInvalidProposal, err)
+	}
+	out, err := fariagreement.TryValidateProposalRules(fariagreement.ProposalValidationInput{
+		Schema:                 p.Schema,
+		Revision:               int64(p.Revision),
+		PredecessorDigest:      p.PredecessorDigest,
+		Parties:                nonNilSlice(p.Terms.Parties),
+		TermsParties:           nonNilSlice(p.Terms.Parties),
+		TermsOk:                termsErrStr == "",
+		TermsErr:               termsErrStr,
+		TermsDigest:            p.TermsDigest,
+		ComputedTermsDigest:    compTerms,
+		ProposalDigest:         p.ProposalDigest,
+		ComputedProposalDigest: compProp,
+	})
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrInvalidProposal, err)
 	}
-	if p.TermsDigest != wantTermsDigest {
-		return fmt.Errorf("%w: terms_digest mismatch (got %s, computed %s)", ErrInvalidProposal, p.TermsDigest, wantTermsDigest)
-	}
-	wantPropDigest, err := computeProposalDigest(p.Revision, p.PredecessorDigest, p.Terms.Parties, wantTermsDigest)
-	if err != nil {
-		return fmt.Errorf("%w: %v", ErrInvalidProposal, err)
-	}
-	if p.ProposalDigest != wantPropDigest {
-		return fmt.Errorf("%w: proposal_digest mismatch (got %s, computed %s)", ErrInvalidProposal, p.ProposalDigest, wantPropDigest)
+	if !out.Ok {
+		return wrapAgreementOutcome(out)
 	}
 	return nil
 }
@@ -217,9 +277,7 @@ func approvalSigningBytes(a Approval) ([]byte, error) {
 	})
 }
 
-// ApproveProposal signs a validated Proposal with key, binding the party's
-// approval to the exact terms_digest, revision, predecessor_digest, and
-// proposal_digest. approvedAt may be empty or a valid RFC3339 timestamp.
+// ApproveProposal signs a validated Proposal with key.
 func ApproveProposal(proposal Proposal, key Keypair, approvedAt string) (Approval, error) {
 	if err := ValidateProposal(proposal); err != nil {
 		return Approval{}, err
@@ -234,11 +292,11 @@ func ApproveProposal(proposal Proposal, key Keypair, approvedAt string) (Approva
 	}
 	normalizedAt := ""
 	if approvedAt != "" {
-		ts, err := parseStrictRFC3339(approvedAt)
+		ts, err := parseStrictRFC3339(approvedAt, "approved_at")
 		if err != nil {
-			return Approval{}, fmt.Errorf("%w: approved_at: %v", ErrInvalidApproval, err)
+			return Approval{}, fmt.Errorf("%w: %v", ErrInvalidApproval, err)
 		}
-		normalizedAt = ts.UTC().Format(time.RFC3339Nano)
+		normalizedAt = ts.CanonicalUtc
 	}
 
 	app := Approval{
@@ -283,79 +341,91 @@ func computeAgreementDigest(a Agreement) (string, error) {
 }
 
 // BindApprovals binds both parties' signed approvals to a validated Proposal
-// (and optional predecessor Agreement for amendments), verifies both signatures
-// against pinned trustedKeys, and produces a finalized Agreement with its
-// tamper-evident AgreementDigest. Approval slice order does not affect output.
+// (and optional predecessor Agreement for amendments).
 func BindApprovals(proposal Proposal, approvals []Approval, trustedKeys map[string]string, predecessor *Agreement) (Agreement, error) {
 	if err := ValidateProposal(proposal); err != nil {
 		return Agreement{}, err
 	}
 	if predecessor != nil {
-		if err := VerifyAgreement(*predecessor, trustedKeys, VerifyOptions{}); err != nil {
-			return Agreement{}, fmt.Errorf("predecessor verification failed: %w", err)
+		linkOut, err := fariagreement.TryCheckPredecessorLink(
+			int64(proposal.Revision),
+			proposal.PredecessorDigest,
+			nonNilSlice(proposal.Terms.Parties),
+			agreementToPredecessorInput(predecessor),
+		)
+		if err != nil {
+			return Agreement{}, fmt.Errorf("%w: %v", ErrInvalidAgreement, err)
 		}
-		if err := checkPredecessorLink(proposal.Revision, proposal.PredecessorDigest, proposal.Terms.Parties, *predecessor); err != nil {
-			return Agreement{}, err
+		if !linkOut.Ok {
+			return Agreement{}, wrapAgreementOutcome(linkOut)
 		}
-	}
-	if len(approvals) != 2 {
-		return Agreement{}, fmt.Errorf("%w: expected exactly 2 approvals, got %d", ErrInvalidApproval, len(approvals))
+	} else if proposal.Revision != 1 || proposal.PredecessorDigest != "" {
+		return Agreement{}, fmt.Errorf("%w: revision %d proposal requires a verified predecessor agreement",
+			ErrInvalidAgreement, proposal.Revision)
 	}
 
-	sortedApprovals := make([]Approval, len(approvals))
-	copy(sortedApprovals, approvals)
-	sort.Slice(sortedApprovals, func(i, j int) bool {
-		return sortedApprovals[i].PartyID < sortedApprovals[j].PartyID
+	appInputs := make([]fariagreement.ApprovalSummaryInput, len(approvals))
+	for i, a := range approvals {
+		appInputs[i] = approvalToSummaryInput(a)
+	}
+	pairOut, err := fariagreement.TryValidateApprovalsPairCovering(appInputs, nonNilSlice(proposal.Terms.Parties))
+	if err != nil {
+		return Agreement{}, fmt.Errorf("%w: %v", ErrInvalidApproval, err)
+	}
+	if !pairOut.Ok {
+		return Agreement{}, wrapAgreementOutcome(pairOut)
+	}
+
+	sortedApps := make([]Approval, len(approvals))
+	copy(sortedApps, approvals)
+	sort.Slice(sortedApps, func(i, j int) bool {
+		return sortedApps[i].PartyID < sortedApps[j].PartyID
 	})
 
-	agreement := Agreement{
+	ag := Agreement{
 		Schema:            AgreementSchema,
 		Revision:          proposal.Revision,
 		PredecessorDigest: proposal.PredecessorDigest,
 		Terms:             proposal.Terms,
 		TermsDigest:       proposal.TermsDigest,
 		ProposalDigest:    proposal.ProposalDigest,
-		Approvals:         sortedApprovals,
+		Approvals:         sortedApps,
 	}
-	digest, err := computeAgreementDigest(agreement)
+	agDigest, err := computeAgreementDigest(ag)
 	if err != nil {
 		return Agreement{}, err
 	}
-	agreement.AgreementDigest = digest
+	ag.AgreementDigest = agDigest
 
-	if err := VerifyAgreement(agreement, trustedKeys, VerifyOptions{ExpectedPredecessor: predecessor}); err != nil {
-		return Agreement{}, err
+	for _, app := range sortedApps {
+		if err := verifyApprovalForAgreement(app, ag, trustedKeys); err != nil {
+			return Agreement{}, err
+		}
 	}
-	return agreement, nil
+	return ag, nil
 }
 
-// VerifyAgreement independently verifies an Agreement's digests, term invariants,
-// predecessor linkage (when opts.ExpectedPredecessor is provided), and both
-// parties' Ed25519 signatures against caller-pinned trustedKeys.
+// VerifyAgreement cryptographically verifies all digests, term invariants, pinned
+// Ed25519 signatures, and optional predecessor linking on an Agreement.
 func VerifyAgreement(agreement Agreement, trustedKeys map[string]string, opts VerifyOptions) error {
 	if err := validateAgreementIntegrity(agreement); err != nil {
 		return err
 	}
-
 	if opts.ExpectedPredecessor != nil {
-		if err := validateAgreementIntegrity(*opts.ExpectedPredecessor); err != nil {
-			return fmt.Errorf("invalid expected predecessor: %w", err)
+		linkOut, err := fariagreement.TryCheckPredecessorLink(
+			int64(agreement.Revision),
+			agreement.PredecessorDigest,
+			nonNilSlice(agreement.Terms.Parties),
+			agreementToPredecessorInput(opts.ExpectedPredecessor),
+		)
+		if err != nil {
+			return fmt.Errorf("%w: %v", ErrInvalidAgreement, err)
 		}
-		if err := checkPredecessorLink(agreement.Revision, agreement.PredecessorDigest, agreement.Terms.Parties, *opts.ExpectedPredecessor); err != nil {
-			return err
+		if !linkOut.Ok {
+			return wrapAgreementOutcome(linkOut)
 		}
 	}
-
-	if len(agreement.Approvals) != 2 {
-		return fmt.Errorf("%w: expected exactly 2 approvals, got %d", ErrInvalidAgreement, len(agreement.Approvals))
-	}
-	// Approvals must be canonically sorted to match Terms.Parties.
-	for i, party := range agreement.Terms.Parties {
-		app := agreement.Approvals[i]
-		if app.PartyID != party {
-			return fmt.Errorf("%w: approvals must match sorted parties %v, got approval[%d] for %q",
-				ErrInvalidApproval, agreement.Terms.Parties, i, app.PartyID)
-		}
+	for _, app := range agreement.Approvals {
 		if err := verifyApprovalForAgreement(app, agreement, trustedKeys); err != nil {
 			return err
 		}
@@ -363,173 +433,160 @@ func VerifyAgreement(agreement Agreement, trustedKeys map[string]string, opts Ve
 	return nil
 }
 
-// VerifyAmendmentAgainstCurrent verifies that candidate is a valid, freshly
-// chained amendment directly succeeding currentActive. If candidate targets an
-// older predecessor or mismatched revision, ErrStaleAmendment is returned.
+// VerifyAmendmentAgainstCurrent validates candidate and verifies that it supersedes
+// currentActive strictly (candidate.Revision > currentActive.Revision && matching predecessor digest).
 func VerifyAmendmentAgainstCurrent(candidate, currentActive Agreement, trustedKeys map[string]string) error {
-	if err := VerifyAgreement(currentActive, trustedKeys, VerifyOptions{}); err != nil {
-		return fmt.Errorf("current active agreement invalid: %w", err)
+	if err := VerifyAgreement(candidate, trustedKeys, VerifyOptions{}); err != nil {
+		return err
 	}
-	return VerifyAgreement(candidate, trustedKeys, VerifyOptions{ExpectedPredecessor: &currentActive})
+	if err := validatePredecessorStructure(currentActive); err != nil {
+		return err
+	}
+	out, err := fariagreement.TryVerifyAmendmentAgainstCurrentRules(
+		int64(candidate.Revision),
+		candidate.PredecessorDigest,
+		nonNilSlice(candidate.Terms.Parties),
+		int64(currentActive.Revision),
+		currentActive.AgreementDigest,
+		nonNilSlice(currentActive.Terms.Parties),
+	)
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidAgreement, err)
+	}
+	if !out.Ok {
+		return wrapAgreementOutcome(out)
+	}
+	return nil
 }
 
-// VerifyChain verifies an ordered chain of agreements [v1, v2, ..., vN] against
-// pinned trustedKeys, ensuring revision continuity, unbroken predecessor digests,
-// consistent parties, and valid dual signatures at every revision.
+// VerifyChain validates an ordered revision chain from revision 1 onward.
 func VerifyChain(chain []Agreement, trustedKeys map[string]string) error {
-	if len(chain) == 0 {
-		return fmt.Errorf("%w: agreement chain must not be empty", ErrInvalidAgreement)
-	}
-	if chain[0].Revision != 1 || chain[0].PredecessorDigest != "" {
-		return fmt.Errorf("%w: chain root must be revision 1 with empty predecessor_digest (got rev=%d pred=%q)",
-			ErrStaleAmendment, chain[0].Revision, chain[0].PredecessorDigest)
-	}
-	if err := VerifyAgreement(chain[0], trustedKeys, VerifyOptions{}); err != nil {
-		return fmt.Errorf("chain[0] (revision %d): %w", chain[0].Revision, err)
-	}
-	for i := 1; i < len(chain); i++ {
-		prev := chain[i-1]
-		if err := VerifyAgreement(chain[i], trustedKeys, VerifyOptions{ExpectedPredecessor: &prev}); err != nil {
-			return fmt.Errorf("chain[%d] (revision %d): %w", i, chain[i].Revision, err)
+	entries := make([]fariagreement.ChainEntryInput, len(chain))
+	for i, ag := range chain {
+		if err := VerifyAgreement(ag, trustedKeys, VerifyOptions{}); err != nil {
+			return fmt.Errorf("chain[%d]: %w", i, err)
 		}
+		entries[i] = fariagreement.ChainEntryInput{
+			Schema:            ag.Schema,
+			Revision:          int64(ag.Revision),
+			PredecessorDigest: ag.PredecessorDigest,
+			Parties:           nonNilSlice(ag.Terms.Parties),
+			TermsDigest:       ag.TermsDigest,
+			ProposalDigest:    ag.ProposalDigest,
+			AgreementDigest:   ag.AgreementDigest,
+		}
+	}
+	out, err := fariagreement.TryVerifyChainStructure(entries)
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidAgreement, err)
+	}
+	if !out.Ok {
+		return wrapAgreementOutcome(out)
 	}
 	return nil
 }
 
 func validatePredecessorStructure(prev Agreement) error {
-	if err := validateAgreementIntegrity(prev); err != nil {
-		return fmt.Errorf("invalid predecessor agreement: %w", err)
+	out, err := fariagreement.TryValidatePredecessorStructure(agreementToPredecessorInput(&prev))
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidAgreement, err)
 	}
-	if len(prev.Approvals) != 2 {
-		return fmt.Errorf("%w: predecessor must have 2 approvals, got %d", ErrInvalidAgreement, len(prev.Approvals))
-	}
-	for i, party := range prev.Terms.Parties {
-		if prev.Approvals[i].PartyID != party {
-			return fmt.Errorf("%w: predecessor approvals do not match parties %v", ErrInvalidAgreement, prev.Terms.Parties)
-		}
+	if !out.Ok {
+		return wrapAgreementOutcome(out)
 	}
 	return nil
 }
 
 func validateAgreementIntegrity(a Agreement) error {
-	if a.Schema != AgreementSchema {
-		return fmt.Errorf("%w: expected schema %q, got %q", ErrInvalidAgreement, AgreementSchema, a.Schema)
-	}
-	if a.Revision < 1 {
-		return fmt.Errorf("%w: revision must be >= 1, got %d", ErrInvalidAgreement, a.Revision)
-	}
-	if a.Revision == 1 && a.PredecessorDigest != "" {
-		return fmt.Errorf("%w: revision 1 must not have predecessor_digest", ErrInvalidAgreement)
-	}
-	if a.Revision > 1 && !IsValidDigest(a.PredecessorDigest) {
-		return fmt.Errorf("%w: revision %d requires valid sha256 predecessor_digest", ErrInvalidAgreement, a.Revision)
-	}
+	termsErrStr := ""
 	if err := ValidateTerms(a.Terms); err != nil {
-		return fmt.Errorf("%w: %v", ErrInvalidAgreement, err)
+		termsErrStr = err.Error()
 	}
-	wantTermsDigest, err := computeTermsDigest(a.Terms)
+	compTerms, err := computeTermsDigest(a.Terms)
+	if err != nil {
+		return fmt.Errorf("%w: compute terms digest: %v", ErrInvalidAgreement, err)
+	}
+	compProp, err := computeProposalDigest(a.Revision, a.PredecessorDigest, a.Terms.Parties, compTerms)
+	if err != nil {
+		return fmt.Errorf("%w: compute proposal digest: %v", ErrInvalidAgreement, err)
+	}
+	compAg, err := computeAgreementDigest(a)
+	if err != nil {
+		return fmt.Errorf("%w: compute agreement digest: %v", ErrInvalidAgreement, err)
+	}
+	apps := make([]fariagreement.ApprovalSummaryInput, len(a.Approvals))
+	for i, app := range a.Approvals {
+		apps[i] = approvalToSummaryInput(app)
+	}
+	out, err := fariagreement.TryValidateAgreementStructural(fariagreement.AgreementValidationInput{
+		Schema:                  a.Schema,
+		Revision:                int64(a.Revision),
+		PredecessorDigest:       a.PredecessorDigest,
+		Parties:                 nonNilSlice(a.Terms.Parties),
+		TermsParties:            nonNilSlice(a.Terms.Parties),
+		TermsOk:                 termsErrStr == "",
+		TermsErr:                termsErrStr,
+		TermsDigest:             a.TermsDigest,
+		ComputedTermsDigest:     compTerms,
+		ProposalDigest:          a.ProposalDigest,
+		ComputedProposalDigest:  compProp,
+		AgreementDigest:         a.AgreementDigest,
+		ComputedAgreementDigest: compAg,
+		Approvals:               apps,
+	})
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrInvalidAgreement, err)
 	}
-	if a.TermsDigest != wantTermsDigest {
-		return fmt.Errorf("%w: terms_digest mismatch (got %s, computed %s)", ErrInvalidAgreement, a.TermsDigest, wantTermsDigest)
-	}
-	wantPropDigest, err := computeProposalDigest(a.Revision, a.PredecessorDigest, a.Terms.Parties, wantTermsDigest)
-	if err != nil {
-		return fmt.Errorf("%w: %v", ErrInvalidAgreement, err)
-	}
-	if a.ProposalDigest != wantPropDigest {
-		return fmt.Errorf("%w: proposal_digest mismatch (got %s, computed %s)", ErrInvalidAgreement, a.ProposalDigest, wantPropDigest)
-	}
-	wantAgreementDigest, err := computeAgreementDigest(a)
-	if err != nil {
-		return fmt.Errorf("%w: %v", ErrInvalidAgreement, err)
-	}
-	if a.AgreementDigest != wantAgreementDigest {
-		return fmt.Errorf("%w: agreement_digest mismatch (got %s, computed %s)", ErrInvalidAgreement, a.AgreementDigest, wantAgreementDigest)
-	}
-	return nil
-}
-
-func checkPredecessorLink(revision int, predecessorDigest string, parties []string, expectedPrev Agreement) error {
-	if !equalStringSlices(parties, expectedPrev.Terms.Parties) {
-		return fmt.Errorf("%w: parties %v do not match predecessor parties %v",
-			ErrPartyMismatch, parties, expectedPrev.Terms.Parties)
-	}
-	if revision != expectedPrev.Revision+1 {
-		return fmt.Errorf("%w: expected revision %d following revision %d, got %d",
-			ErrStaleAmendment, expectedPrev.Revision+1, expectedPrev.Revision, revision)
-	}
-	if predecessorDigest != expectedPrev.AgreementDigest {
-		return fmt.Errorf("%w: expected predecessor_digest %s (rev %d), got %q",
-			ErrStaleAmendment, expectedPrev.AgreementDigest, expectedPrev.Revision, predecessorDigest)
+	if !out.Ok {
+		return wrapAgreementOutcome(out)
 	}
 	return nil
 }
 
 func verifyApprovalForAgreement(app Approval, agreement Agreement, trustedKeys map[string]string) error {
-	if app.Schema != ApprovalSchema {
-		return fmt.Errorf("%w: party %q has invalid approval schema %q", ErrInvalidApproval, app.PartyID, app.Schema)
+	trustedPubB64, hasTrusted := trustedKeys[app.PartyID]
+	out, err := fariagreement.TryValidateApprovalBinding(
+		approvalToSummaryInput(app),
+		int64(agreement.Revision),
+		agreement.PredecessorDigest,
+		nonNilSlice(agreement.Terms.Parties),
+		agreement.TermsDigest,
+		agreement.ProposalDigest,
+		hasTrusted,
+		trustedPubB64,
+	)
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidApproval, err)
 	}
-	if app.Revision != agreement.Revision {
-		return fmt.Errorf("%w: party %q approval bound to revision %d, agreement is revision %d",
-			ErrStaleAmendment, app.PartyID, app.Revision, agreement.Revision)
-	}
-	if app.PredecessorDigest != agreement.PredecessorDigest {
-		return fmt.Errorf("%w: party %q approval bound to predecessor %q, agreement requires %q",
-			ErrStaleAmendment, app.PartyID, app.PredecessorDigest, agreement.PredecessorDigest)
-	}
-	if app.TermsDigest != agreement.TermsDigest {
-		return fmt.Errorf("%w: party %q approval bound to terms_digest %s, agreement has %s",
-			ErrInvalidApproval, app.PartyID, app.TermsDigest, agreement.TermsDigest)
-	}
-	if app.ProposalDigest != agreement.ProposalDigest {
-		return fmt.Errorf("%w: party %q approval bound to proposal_digest %s, agreement has %s",
-			ErrInvalidApproval, app.PartyID, app.ProposalDigest, agreement.ProposalDigest)
-	}
-	if app.ApprovedAt != "" {
-		if _, err := parseStrictRFC3339(app.ApprovedAt); err != nil {
-			return fmt.Errorf("%w: party %q invalid approved_at: %v", ErrInvalidApproval, app.PartyID, err)
-		}
+	if !out.Ok {
+		return wrapAgreementOutcome(out)
 	}
 
-	pinnedKeyB64, ok := trustedKeys[app.PartyID]
-	if !ok || pinnedKeyB64 == "" {
-		return fmt.Errorf("%w: no pinned public key for party %q", ErrUntrustedKey, app.PartyID)
-	}
-	pinnedPub, err := decodeEd25519PublicKey(pinnedKeyB64)
+	pubKey, err := decodeEd25519PublicKey(trustedPubB64)
 	if err != nil {
-		return fmt.Errorf("%w: invalid pinned public key for party %q: %v", ErrUntrustedKey, app.PartyID, err)
+		return fmt.Errorf("%w: party %q: %v", ErrUntrustedKey, app.PartyID, err)
 	}
-	embeddedPub, err := decodeEd25519PublicKey(app.PublicKey)
+	sigBytes, err := base64.StdEncoding.DecodeString(app.Signature)
 	if err != nil {
-		return fmt.Errorf("%w: party %q invalid approval public_key: %v", ErrInvalidApproval, app.PartyID, err)
+		return fmt.Errorf("%w: decode signature for party %q: %v", ErrInvalidApproval, app.PartyID, err)
 	}
-	if !pinnedPub.Equal(embeddedPub) {
-		return fmt.Errorf("%w: party %q approval public_key does not match pinned key", ErrUntrustedKey, app.PartyID)
-	}
-
-	sig, err := base64.StdEncoding.DecodeString(app.Signature)
-	if err != nil || len(sig) != ed25519.SignatureSize {
-		return fmt.Errorf("%w: party %q malformed ed25519 signature", ErrSignatureMismatch, app.PartyID)
+	if len(sigBytes) != ed25519.SignatureSize {
+		return fmt.Errorf("%w: invalid ed25519 signature length for party %q", ErrInvalidApproval, app.PartyID)
 	}
 	payload, err := approvalSigningBytes(app)
 	if err != nil {
 		return err
 	}
-	if !ed25519.Verify(pinnedPub, payload, sig) {
-		return fmt.Errorf("%w: party %q signature invalid for terms %s (rev %d)",
-			ErrSignatureMismatch, app.PartyID, agreement.TermsDigest, agreement.Revision)
+	if !ed25519.Verify(pubKey, payload, sigBytes) {
+		return fmt.Errorf("%w: invalid Ed25519 signature for party %q", ErrSignatureMismatch, app.PartyID)
 	}
 	return nil
 }
 
-// File I/O helpers with strict JSON decoding.
-
-// ParseProposal strictly decodes and validates a Proposal JSON document.
+// ParseProposal strictly parses and validates a proposal JSON document.
 func ParseProposal(data []byte) (Proposal, error) {
 	var p Proposal
-	if err := decodeStrictJSONRequired(data, &p); err != nil {
+	if err := decodeStrictJSONRequired(data, "proposal", &p); err != nil {
 		return Proposal{}, fmt.Errorf("%w: %v", ErrInvalidProposal, err)
 	}
 	if err := ValidateProposal(p); err != nil {
@@ -538,121 +595,128 @@ func ParseProposal(data []byte) (Proposal, error) {
 	return p, nil
 }
 
-// LoadProposalFile reads and strictly validates a Proposal JSON file.
+// LoadProposalFile loads and validates a proposal JSON file.
 func LoadProposalFile(path string) (Proposal, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return Proposal{}, fmt.Errorf("read proposal %s: %w", path, err)
+		return Proposal{}, fmt.Errorf("read proposal %q: %w", path, err)
 	}
 	return ParseProposal(data)
 }
 
-// ParseApproval strictly decodes an Approval JSON document.
+// ParseApproval strictly parses and verifies basic structural fields on an approval JSON document.
 func ParseApproval(data []byte) (Approval, error) {
 	var a Approval
-	if err := decodeStrictJSONRequired(data, &a); err != nil {
+	if err := decodeStrictJSONRequired(data, "approval", &a); err != nil {
 		return Approval{}, fmt.Errorf("%w: %v", ErrInvalidApproval, err)
 	}
 	if a.Schema != ApprovalSchema {
-		return Approval{}, fmt.Errorf("%w: expected schema %q, got %q", ErrInvalidApproval, ApprovalSchema, a.Schema)
+		return Approval{}, fmt.Errorf("%w: unsupported schema %q", ErrInvalidApproval, a.Schema)
+	}
+	if err := validateIdentifier(a.PartyID, "party_id"); err != nil {
+		return Approval{}, fmt.Errorf("%w: %v", ErrInvalidApproval, err)
+	}
+	if a.ApprovedAt != "" {
+		if _, err := parseStrictRFC3339(a.ApprovedAt, "approved_at"); err != nil {
+			return Approval{}, fmt.Errorf("%w: %v", ErrInvalidApproval, err)
+		}
 	}
 	return a, nil
 }
 
-// LoadApprovalFile reads and strictly decodes an Approval JSON file.
+// LoadApprovalFile loads and validates an approval JSON file.
 func LoadApprovalFile(path string) (Approval, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return Approval{}, fmt.Errorf("read approval %s: %w", path, err)
+		return Approval{}, fmt.Errorf("read approval %q: %w", path, err)
 	}
 	return ParseApproval(data)
 }
 
-// ParseAgreement strictly decodes an Agreement JSON document (without checking
-// signatures; call VerifyAgreement with pinned keys to authenticate).
+// ParseAgreement strictly parses and structurally validates an agreement JSON document.
 func ParseAgreement(data []byte) (Agreement, error) {
-	var a Agreement
-	if err := decodeStrictJSONRequired(data, &a); err != nil {
+	var ag Agreement
+	if err := decodeStrictJSONRequired(data, "agreement", &ag); err != nil {
 		return Agreement{}, fmt.Errorf("%w: %v", ErrInvalidAgreement, err)
 	}
-	if a.Schema != AgreementSchema {
-		return Agreement{}, fmt.Errorf("%w: expected schema %q, got %q", ErrInvalidAgreement, AgreementSchema, a.Schema)
+	if err := validateAgreementIntegrity(ag); err != nil {
+		return Agreement{}, err
 	}
-	return a, nil
+	return ag, nil
 }
 
-// LoadAgreementFile reads and strictly decodes an Agreement JSON file.
+// LoadAgreementFile loads and validates an agreement JSON file.
 func LoadAgreementFile(path string) (Agreement, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return Agreement{}, fmt.Errorf("read agreement %s: %w", path, err)
+		return Agreement{}, fmt.Errorf("read agreement %q: %w", path, err)
 	}
 	return ParseAgreement(data)
 }
 
-// LoadKeypairFile reads and validates a Keypair JSON file.
+// LoadKeypairFile reads and validates a party's Ed25519 keypair JSON file.
 func LoadKeypairFile(path string) (Keypair, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return Keypair{}, fmt.Errorf("read keypair %s: %w", path, err)
+		return Keypair{}, fmt.Errorf("read keypair %q: %w", path, err)
 	}
-	var k Keypair
-	if err := decodeStrictJSONRequired(data, &k); err != nil {
-		return Keypair{}, fmt.Errorf("parse keypair %s: %w", path, err)
+	var kp Keypair
+	if err := decodeStrictJSONRequired(data, "keypair", &kp); err != nil {
+		return Keypair{}, err
 	}
-	if _, _, err := decodeEd25519PrivateKey(k); err != nil {
-		return Keypair{}, fmt.Errorf("invalid keypair %s: %w", path, err)
+	if _, _, err := decodeEd25519PrivateKey(kp); err != nil {
+		return Keypair{}, err
 	}
-	return k, nil
+	return kp, nil
 }
 
-// LoadPublicKeyFile reads and validates a PublicKeyDoc JSON file.
+// LoadPublicKeyFile reads and validates a shareable public key JSON file.
 func LoadPublicKeyFile(path string) (PublicKeyDoc, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return PublicKeyDoc{}, fmt.Errorf("read public key %s: %w", path, err)
+		return PublicKeyDoc{}, fmt.Errorf("read public key %q: %w", path, err)
 	}
-	var d PublicKeyDoc
-	if err := decodeStrictJSONRequired(data, &d); err != nil {
-		return PublicKeyDoc{}, fmt.Errorf("parse public key %s: %w", path, err)
+	var doc PublicKeyDoc
+	if err := decodeStrictJSONRequired(data, "public_key", &doc); err != nil {
+		return PublicKeyDoc{}, err
 	}
-	if d.Schema != PublicKeySchema {
-		return PublicKeyDoc{}, fmt.Errorf("invalid public key schema %q, expected %q", d.Schema, PublicKeySchema)
+	if doc.Schema != PublicKeySchema {
+		return PublicKeyDoc{}, fmt.Errorf("invalid public key schema %q, expected %q", doc.Schema, PublicKeySchema)
 	}
-	if err := validateIdentifier(d.PartyID); err != nil {
+	if err := validateIdentifier(doc.PartyID, "party_id"); err != nil {
 		return PublicKeyDoc{}, fmt.Errorf("invalid public key party_id: %w", err)
 	}
-	if _, err := decodeEd25519PublicKey(d.PublicKey); err != nil {
-		return PublicKeyDoc{}, fmt.Errorf("invalid public key %s: %w", path, err)
+	if _, err := decodeEd25519PublicKey(doc.PublicKey); err != nil {
+		return PublicKeyDoc{}, err
 	}
-	return d, nil
+	return doc, nil
 }
 
-// LoadKeyringFile reads and validates a Keyring JSON file.
+// LoadKeyringFile reads a keyring JSON file mapping party IDs to public keys.
 func LoadKeyringFile(path string) (map[string]string, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("read keyring %s: %w", path, err)
+		return nil, fmt.Errorf("read keyring %q: %w", path, err)
 	}
 	var kr Keyring
-	if err := decodeStrictJSONRequired(data, &kr); err != nil {
-		return nil, fmt.Errorf("parse keyring %s: %w", path, err)
+	if err := decodeStrictJSONRequired(data, "keyring", &kr); err != nil {
+		return nil, err
 	}
 	if kr.Schema != KeyringSchema {
 		return nil, fmt.Errorf("invalid keyring schema %q, expected %q", kr.Schema, KeyringSchema)
 	}
 	if len(kr.Keys) == 0 {
-		return nil, errors.New("keyring contains no keys")
+		return nil, errors.New("keyring must declare at least one pinned party key")
 	}
 	out := make(map[string]string, len(kr.Keys))
-	for partyID, keyB64 := range kr.Keys {
-		if err := validateIdentifier(partyID); err != nil {
+	for partyID, b64 := range kr.Keys {
+		if err := validateIdentifier(partyID, "party_id"); err != nil {
 			return nil, fmt.Errorf("invalid keyring party_id %q: %w", partyID, err)
 		}
-		if _, err := decodeEd25519PublicKey(keyB64); err != nil {
-			return nil, fmt.Errorf("invalid keyring key for %q: %w", partyID, err)
+		if _, err := decodeEd25519PublicKey(b64); err != nil {
+			return nil, fmt.Errorf("invalid keyring public key for %q: %w", partyID, err)
 		}
-		out[partyID] = keyB64
+		out[partyID] = b64
 	}
 	return out, nil
 }
